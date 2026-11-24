@@ -9,15 +9,21 @@ import { fetchAllCategories, selectHierarchicalCategories } from "../REDUX_FEATU
 import { selectDisplayCartCount } from '../REDUX_FEATURES/REDUX_SLICES/userCartSlice';
 import CartSidebar from './CartSidebar';
 import {
-  Search, User, Heart, ShoppingCart, Menu, X, Phone, Mail, Clock, Bell,
-  ChevronRight, Home, Flame, Package, Tag, Ticket, HeadphonesIcon,
+  Search, User, Heart, ShoppingCart, Menu, X, Mail, Clock, Bell,
+  ChevronRight, ChevronDown, LayoutGrid, Home, Flame, Package, Tag, Ticket, HeadphonesIcon,
   Smartphone, ChefHat, Shirt, Dumbbell, Plane, Book, Baby, Car, Box, Gift,
-  MapPin, LogOut, UserCircle, Settings, Sparkles, TrendingUp, Star, Zap
+  MapPin, LogOut, UserCircle, Settings, Sparkles, Gem, TrendingUp, Star, Zap
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { scrollWindowToTop } from '../../utils/scrollWindowToTop';
 import homeIcon from "../../assets/home (2).png";
 import audio from "../../assets/headphone.png";
+import navLogo from "../../assets/nav-logo.jpg";
+import arrivals from "../../assets/nav-arrived.svg";
+import SaleIcon from "../../assets/nav-sale.svg";
+import deal from "../../assets/nav-deal.svg";
+import bulkIcon from "../../assets/nav-bulk.svg";
+import giftIcon from "../../assets/nav-gift.svg";
 import WishlistSidebar from './WishlistSidebar';
 import { selectDefaultAddress, fetchAddresses } from '../REDUX_FEATURES/REDUX_SLICES/Useraddressslice';
 import { USER_ACCESS_TOKEN_KEY } from '../../SERVICES/axiosInstance';
@@ -32,10 +38,168 @@ import { useGetUnreadNotificationCountQuery } from '../REDUX_FEATURES/REDUX_SLIC
 // Sub-Components
 // ─────────────────────────────────────────────────────────────────────────────
 
-const navLogoVideo = 'https://res.cloudinary.com/dnm8cfawi/video/upload/f_auto,q_auto,w_200/v1749996338/Video2_nnoxmg.mp4';
-const arrivals = 'https://res.cloudinary.com/dnm8cfawi/image/upload/f_auto,q_auto,w_80/Product_5_ofatmo.webp';
-const SaleIcon = 'https://res.cloudinary.com/dnm8cfawi/image/upload/f_auto,q_auto,w_80/Shopping_bag_wsaywj.webp';
-const deal = 'https://res.cloudinary.com/dnm8cfawi/image/upload/f_auto,q_auto,w_80/Discount_fldhac.webp'
+const FABUNIQO_PROMO_URL = 'https://fabuniqo.com';
+const FABUNIQO_COUPON_CODE = 'BABA10';
+
+/**
+ * Fabuniqo jewellery promo — pill + clickable coupon popover.
+ * Hover/focus keeps the panel open (with a short leave delay) so users can
+ * move onto it and click through to fabuniqo.com.
+ */
+const FabuniqoJewelleryPromo = memo(function FabuniqoJewelleryPromo({ compact = false }) {
+  const [open, setOpen] = useState(false);
+  const closeTimerRef = useRef(null);
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const showPanel = useCallback(() => {
+    clearCloseTimer();
+    setOpen(true);
+  }, [clearCloseTimer]);
+
+  const hidePanelSoon = useCallback(() => {
+    clearCloseTimer();
+    closeTimerRef.current = setTimeout(() => setOpen(false), 180);
+  }, [clearCloseTimer]);
+
+  useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
+
+  useEffect(() => {
+    if (!open || compact) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, compact]);
+
+  const pillClass = `inline-flex items-center shrink-0 cursor-pointer rounded-full border border-[#C9A84C]/55 bg-gradient-to-r from-[#FBF6E8] via-white to-[#FDF0F5] text-slate-900 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C9A84C] hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D68] gap-1 px-1.5 py-0.5 xl:gap-1.5 xl:px-2 xl:py-1 2xl:px-2.5`;
+
+  const pillInner = (
+    <>
+      <span className="inline-flex items-center justify-center rounded-full bg-gradient-to-br from-[#C9A84C] to-[#E11D68] text-white shrink-0 h-3.5 w-3.5 xl:h-4 xl:w-4 2xl:h-5 2xl:w-5">
+        <Gem size={10} aria-hidden strokeWidth={2.25} />
+      </span>
+      <span className="font-extrabold uppercase tracking-tight leading-[1.1] text-slate-900 text-[8px] xl:text-[9px] 2xl:text-[10px]">
+        <span className="block 2xl:inline">Artificial</span>
+        <span className="block 2xl:inline 2xl:ml-0.5">Jewellery</span>
+      </span>
+    </>
+  );
+
+  /* Mobile-only: compact pill — fits after Menu without clipping */
+  if (compact) {
+    return (
+      <a
+        href={FABUNIQO_PROMO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Artificial Jewellery — get 10% extra discount with coupon ${FABUNIQO_COUPON_CODE}`}
+        className="group relative inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-[#C9A84C] bg-gradient-to-br from-[#FFF8E7] via-white to-[#FCE7F0] px-1.5 py-1 shadow-[0_1px_6px_rgba(201,168,76,0.28)] transition-transform duration-150 active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D68]"
+      >
+        <span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#C9A84C] via-[#E11D68] to-[#C9A84C] text-white shadow-sm ring-1 ring-white">
+          <Gem className="relative h-2 w-2" aria-hidden strokeWidth={2.5} />
+        </span>
+        <span className="relative flex flex-col items-start justify-center leading-none">
+          <span className="font-bold uppercase tracking-tight text-[6px] text-slate-900">
+            Artificial
+          </span>
+          <span className="mt-px font-bold uppercase tracking-tight text-[6px] text-[#E11D68]">
+            Jewellery
+          </span>
+        </span>
+      </a>
+    );
+  }
+
+  return (
+    <div
+      className="relative inline-flex shrink-0"
+      onMouseEnter={showPanel}
+      onMouseLeave={hidePanelSoon}
+    >
+      <a
+        href={FABUNIQO_PROMO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-label={`Artificial Jewellery — open Fabuniqo (coupon ${FABUNIQO_COUPON_CODE})`}
+        onFocus={showPanel}
+        className={pillClass}
+      >
+        {pillInner}
+      </a>
+
+      {/* Invisible bridge so cursor can travel from pill → panel without closing */}
+      <div
+        className={`absolute right-0 top-full z-[69] h-3 w-full min-w-[17rem] ${open ? 'block' : 'hidden'}`}
+        aria-hidden
+      />
+
+      <a
+        href={FABUNIQO_PROMO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        role="dialog"
+        aria-label={`Open Fabuniqo — use coupon ${FABUNIQO_COUPON_CODE}`}
+        onMouseEnter={showPanel}
+        onMouseLeave={hidePanelSoon}
+        className={`absolute right-0 top-full z-[70] mt-2 w-[17rem] cursor-pointer rounded-2xl border border-[#C9A84C]/35 bg-white p-3.5 text-left shadow-2xl transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D68] ${
+          open
+            ? 'visible opacity-100 translate-y-0 pointer-events-auto'
+            : 'invisible opacity-0 translate-y-1 pointer-events-none'
+        }`}
+      >
+        <span className="absolute -top-1.5 right-10 h-3 w-3 rotate-45 border-l border-t border-[#C9A84C]/35 bg-white" aria-hidden />
+        <span className="block text-[10px] font-bold uppercase tracking-widest text-[#C9A84C] mb-1">
+          Fabuniqo partner
+        </span>
+        <span className="block text-[13px] font-semibold text-slate-800 leading-snug">
+          Get 10% extra discount with coupon
+        </span>
+        <span className="mt-2.5 flex items-center justify-center rounded-xl border border-[#C9A84C]/40 bg-[#FBF6E8] px-3 py-2">
+          <span className="font-black text-lg tracking-[0.18em] text-slate-900">{FABUNIQO_COUPON_CODE}</span>
+        </span>
+        <span className="mt-2 block text-[11px] font-semibold text-[#E11D68]">
+          Click to visit fabuniqo.com →
+        </span>
+      </a>
+    </div>
+  );
+});
+
+/** Contact us — sits right after Search in the main header row */
+const HeaderContactLink = memo(function HeaderContactLink() {
+  return (
+    <Link
+      to="/contact"
+      className="group relative flex items-center gap-1.5 xl:gap-2 shrink-0 px-2 xl:px-3 py-2 rounded-2xl transition-all duration-200 hover:bg-gray-50 whitespace-nowrap"
+    >
+      <div className="flex-shrink-0 w-8 h-8 xl:w-9 xl:h-9 flex items-center justify-center rounded-xl bg-gray-50 group-hover:bg-white group-hover:scale-105 transition-all duration-200">
+        <img src={audio} alt="Contact" className="w-5 h-5 xl:w-7 xl:h-7 object-contain" />
+      </div>
+      <span className="hidden xl:inline font-semibold text-zinc-900 group-hover:text-[#F7A221] text-xs xl:text-sm tracking-wide transition-colors">
+        Contact us
+      </span>
+      <svg
+        className="hidden xl:block w-3 h-3 text-zinc-500 group-hover:translate-x-0.5 transition-transform shrink-0"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth={2.5}
+        aria-hidden
+      >
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+      </svg>
+    </Link>
+  );
+});
 
 const ActionIcon = memo(({ item, onClick, isLoggedIn }) => (
   <div
@@ -252,18 +416,23 @@ const NavItemWithDropdown = ({ link, topCategories, bottomCategories }) => {
     >
       <div
         className={`
-          all-cat-btn flex items-center gap-2 cursor-pointer px-4 py-2 rounded-xl
-          font-bold text-xs uppercase tracking-wide transition-all duration-200
+          all-cat-btn flex items-center gap-0.5 xl:gap-1.5 2xl:gap-2 cursor-pointer
+          px-1.5 xl:px-2.5 2xl:px-4 py-1.5 xl:py-2 rounded-lg xl:rounded-xl
+          font-bold text-[9px] xl:text-[11px] 2xl:text-xs uppercase tracking-wide
+          transition-all duration-200
           ${isOpen
             ? 'bg-[#F7A221] text-white'
             : 'bg-[#F7A221]/10 text-[#c27c00] hover:bg-[#F7A221] hover:text-white'
           }
         `}
       >
-        <span>{link.label}</span>
+        <span className="leading-tight text-center xl:whitespace-nowrap">
+          <span className="xl:hidden">All<br />Categories</span>
+          <span className="hidden xl:inline">{link.label}</span>
+        </span>
         <ChevronRight
           size={14}
-          className={`transition-transform duration-300 flex-shrink-0 ${isOpen ? 'rotate-90' : ''}`}
+          className={`transition-transform duration-300 flex-shrink-0 hidden xl:block ${isOpen ? 'rotate-90' : ''}`}
         />
       </div>
 
@@ -279,13 +448,17 @@ const NavItemWithDropdown = ({ link, topCategories, bottomCategories }) => {
 };
 
 // ── Image icon helper ─────────────────────────────────────────────────────────
-const ImageIcon = ({ src, alt, className = "", animation = "animate-bounce-soft" }) => (
+const ImageIcon = ({ src, alt, className = "w-10 h-10", animation = "animate-bounce-soft" }) => (
   <img
     src={src}
     alt={alt}
-    className={`w-[40px] h-[40px] object-contain ${animation} ${className}`}
+    className={`object-contain ${animation} ${className}`}
     style={{ filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.1))' }}
   />
+);
+
+const NavLogo = ({ className }) => (
+  <img src={navLogo} alt="Offer Wale Baba" className={className} />
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -296,6 +469,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
   const navigate = useNavigate();
   const location = useLocation();
   const [isAccountDropdownOpen, setIsAccountDropdownOpen] = useState(false);
+  const [isMobileCategoriesOpen, setIsMobileCategoriesOpen] = useState(false);
   const accountTriggerMobileRef = useRef(null);
   const accountTriggerDesktopRef = useRef(null);
   const accountDropdownMobileRef = useRef(null);
@@ -452,9 +626,20 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
       ),
     },
     {
-      label: "Sale",
+      label: "Festival Sale is Live",
+      shortLabel: "Festive Sale is Live",
       path: "/on-sale#tagProducts-top",
-      icon: <ImageIcon src={SaleIcon} alt="Sale" animation="animate-flicker" />,
+      icon: <ImageIcon src={SaleIcon} alt="Festival Sale is Live" animation="animate-flicker" />,
+    },
+    {
+      label: "Bulk",
+      path: "/bulk",
+      icon: <ImageIcon src={bulkIcon} alt="Bulk" animation="animate-bounce-soft" />,
+    },
+    {
+      label: "Customize Gift",
+      path: "/customize-gift",
+      icon: <ImageIcon src={giftIcon} alt="Customize Gift" animation="animate-float" />,
     },
   ];
 
@@ -464,12 +649,9 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
       <div className="bg-black text-white py-2 lg:py-3 px-4 hidden md:block border-b border-white/10">
         <div className="container mx-auto flex justify-between items-center text-[10px] lg:text-[11px] font-bold uppercase tracking-wider">
           <div className="flex items-center gap-4 lg:gap-8 z-99">
-            <a href="tel:+919370686008" className="flex items-center gap-2 hover:text-[#F7A221] cursor-pointer transition- group">
-              <Phone size={12} className="text-[#F7A221] group-hover:animate-" />  +91 93706 86008
-            </a>
             <a
               href="mailto:support.offerwalebaba@gmail.com"
-              className="hidden lg:flex items-center gap-2 hover:text-[#F7A221] cursor-pointer transition-colors group"
+              className="flex items-center gap-2 hover:text-[#F7A221] cursor-pointer transition-colors group"
             >
               <Mail size={12} className="text-[#F7A221] group-hover:scale-110" /> support.offerwalebaba@gmail.com
             </a>
@@ -483,42 +665,57 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
       </div>
 
       {/* ── Sticky Header ───────────────────────────────────────────────────── */}
-      <header className="bg-white sticky top-0 z-50 shadow-lg">
-        <div className="container mx-auto px-4">
+      <header data-owb-site-nav="true" className="bg-white sticky top-0 z-50 shadow-lg overflow-x-clip relative">
+        <div className="container mx-auto px-3 sm:px-4">
 
           {/* ══ MOBILE LAYOUT (lg:hidden) ════════════════════════════════════ */}
-          <div className="lg:hidden relative">
-            <div className="flex items-center justify-between py-3 md:py-4 border-b border-gray-100">
+          <div className="lg:hidden">
+            <div className="relative flex min-w-0 flex-nowrap items-center gap-1.5 py-2.5 sm:gap-2 sm:py-3 md:py-4 border-b border-gray-100">
 
               {/* Logo */}
               <Link
                 to="/"
                 aria-label="Offer Wale Baba home"
                 onClick={handleHomeClick}
-                className="relative inline-flex shrink-0 items-center justify-center"
+                className="inline-flex h-14 w-14 sm:h-16 sm:w-16 md:h-[4.5rem] md:w-[4.5rem] shrink-0 items-center justify-center self-center z-[1]"
               >
-                <video
-                  className="relative z-10 block h-auto w-auto max-w-[120px] shrink-0 object-contain sm:max-w-[140px] md:max-w-[170px] pointer-events-none"
-                  src={navLogoVideo}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="auto"
-                />
+                <NavLogo className="block max-h-[88%] max-w-[88%] h-auto w-auto object-contain object-center pointer-events-none" />
               </Link>
+
+              {/* Search — phones: centered between logo and right actions */}
+              <div className="md:hidden relative flex flex-1 flex-col items-center justify-center min-w-0">
+                {showSearchTooltip && (
+                  <div className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full bg-black/80 text-white text-[9px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap z-20 backdrop-blur-sm pointer-events-none">
+                    🔍 Tap to search
+                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-black/80 rotate-45" />
+                  </div>
+                )}
+                <button
+                  onClick={handleSearchFocus}
+                  type="button"
+                  className="flex flex-col items-center justify-center cursor-pointer group active:scale-95 transition-transform duration-200 bg-transparent border-0 p-0"
+                >
+                  <div className="p-1 rounded-xl group-hover:bg-gray-50 group-hover:scale-110 transition-all duration-300">
+                    <Search size={20} className="w-5 h-5 sm:w-[22px] sm:h-[22px] text-gray-700 group-hover:text-[#F7A221] transition-colors" strokeWidth={2} />
+                  </div>
+                  <span className="text-[9px] sm:text-[10px] font-bold mt-0.5 uppercase tracking-tighter text-gray-600 group-hover:text-[#F7A221] transition-colors leading-none">
+                    Search
+                  </span>
+                </button>
+              </div>
 
               {/* Inline search bar — tablet only (md → lg) */}
               <div className="hidden md:flex flex-1 items-center relative max-w-md mx-2">
                 <input
                   type="text"
-                  placeholder="Search products, brands and more..."
+                  placeholder="Search products, brands & more..."
                   onClick={handleSearchFocus}
                   readOnly
-                  className="w-full py-2.5 pl-10 pr-20 rounded-xl text-black focus:outline-none bg-gray-100 border-2 border-transparent focus:border-[#F7A221] focus:bg-white transition-all font-bold text-xs cursor-pointer"
+                  className="w-full py-2.5 pl-10 pr-[5.5rem] rounded-xl text-black focus:outline-none bg-gray-100 border-2 border-transparent focus:border-[#F7A221] focus:bg-white transition-all font-bold text-xs cursor-pointer truncate placeholder:text-gray-400 placeholder:font-semibold"
                 />
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={18} />
                 <button
+                  type="button"
                   onClick={handleSearchFocus}
                   className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-black text-white py-1.5 px-3 rounded-lg hover:bg-[#F7A221] transition-all shadow-md font-bold text-[10px] uppercase tracking-wider"
                 >
@@ -526,29 +723,8 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                 </button>
               </div>
 
-              {/* Centered search trigger — phones only */}
-              <div className="md:hidden absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 z-10">
-                {showSearchTooltip && (
-                  <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-black/80 text-white text-[9px] md:text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap z-20 backdrop-blur-sm">
-                    🔍 Tap to search
-                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-black/80 rotate-45" />
-                  </div>
-                )}
-                <button
-                  onClick={handleSearchFocus}
-                  className="flex flex-col items-center cursor-pointer group hover:scale-105 active:scale-95 transition-transform duration-200 animate-float-slow"
-                >
-                  <div className="p-1 md:p-1.5 rounded-xl group-hover:bg-gray-50 group-hover:scale-110 transition-all duration-300 animate-spin-3d">
-                    <Search size={20} className="w-5 h-5 sm:w-[22px] sm:h-[22px] md:w-6 md:h-6 text-gray-700 group-hover:text-[#F7A221] transition-colors" strokeWidth={2} />
-                  </div>
-                  <span className="text-[9px] sm:text-[10px] md:text-[11px] font-bold mt-0.5 uppercase tracking-tighter text-gray-600 group-hover:text-[#F7A221] transition-colors">
-                    Search
-                  </span>                           
-                </button>
-              </div>
-
-              {/* Right actions */}
-              <div className="flex items-center gap-3 sm:gap-4 md:gap-5 relative z-[500]">
+              {/* Right actions — Login / Cart / Menu + jewellery (phones) */}
+              <div className="flex items-center gap-2.5 sm:gap-3.5 md:gap-5 relative z-[500] shrink-0">
                 {/* User */}
                 <div ref={accountTriggerMobileRef} onClick={handleAccountClick} className="relative flex flex-col items-center cursor-pointer group">
                   <div className="p-1 md:p-1.5 rounded-xl group-hover:bg-gray-50 group-hover:scale-110 transition-all duration-300">
@@ -598,6 +774,11 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                   </button>
                 )}
 
+                {/* Jewellery promo — phones only, after Menu (last in row) */}
+                <div className="md:hidden flex items-center self-center">
+                  <FabuniqoJewelleryPromo compact />
+                </div>
+
                 {/* Account dropdown — mobile */}
                 {isLoggedIn && isAccountDropdownOpen && (
                   <UserAccountDropdown
@@ -633,46 +814,36 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
             )} */}
           </div>
 
-          {/* ══ DESKTOP LAYOUT (lg:flex) ══════════════════════════════════════ */}
-          <div className="hidden lg:flex items-center justify-between lg:gap-3 xl:gap-6 2xl:gap-8 h-24 overflow-visible">
+          {/* ══ DESKTOP LAYOUT (lg:flex) — original + Contact after Search ══ */}
+          <div className="hidden lg:flex items-center justify-between lg:gap-3 xl:gap-6 2xl:gap-8 h-24">
 
-            {/* Logo */}
-            <div className="flex items-end gap-2 self-end overflow-visible">
-              <Link
-                to="/"
-                aria-label="Offer Wale Baba home"
-                onClick={handleHomeClick}
-                className="relative inline-flex shrink-0 items-center justify-center p-1 top-9 xl:top-11 2xl:top-12"
-              >
-                <video
-                  className="relative z-10 block h-auto w-auto max-w-[130px] shrink-0 object-contain xl:max-w-[160px] 2xl:max-w-[175px] pointer-events-none"
-                  src={navLogoVideo}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="auto"
-                />
-              </Link>
-            </div>
+            {/* Keeps first-row layout; actual logo is overlaid across both header rows */}
+            <div className="w-[110px] xl:w-[140px] 2xl:w-[175px] shrink-0" aria-hidden="true" />
 
             {/* Location */}
             <LocationDisplay isLoggedIn={isLoggedIn} onOpenAuth={onOpenAuth} userAddress={userAddress} />
 
-            {/* Search bar */}
-            <div className="flex-1 lg:max-w-sm xl:max-w-lg 2xl:max-w-xl relative">
+            {/* Search bar — extra right padding so placeholder never crowds the button */}
+            <div className="flex-1 lg:max-w-sm xl:max-w-lg 2xl:max-w-xl relative min-w-0">
               <input
                 type="text"
-                placeholder="Search products, brands and more..."
-                className="w-full lg:py-3 xl:py-3.5 lg:px-10 xl:px-14 rounded-2xl text-black focus:outline-none bg-gray-100 border-2 border-transparent focus:border-[#F7A221] focus:bg-white transition-all font-bold lg:text-xs xl:text-sm"
+                placeholder="Search products, brands & more..."
+                className="w-full lg:py-3 xl:py-3.5 pl-10 xl:pl-12 pr-[5.75rem] xl:pr-[6.75rem] 2xl:pr-28 rounded-2xl text-black focus:outline-none bg-gray-100 border-2 border-transparent focus:border-[#F7A221] focus:bg-white transition-all font-bold lg:text-xs xl:text-sm truncate placeholder:text-gray-400 placeholder:font-semibold"
                 onClick={handleSearchFocus}
                 readOnly
               />
-              <Search className="absolute lg:left-3 xl:left-5 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-              <button className="absolute right-1.5 lg:right-1 xl:right-2 top-1/2 -translate-y-1/2 bg-black text-white lg:py-1.5 lg:px-3 xl:py-2 xl:px-5 rounded-xl hover:bg-[#F7A221] transition-all shadow-md font-bold text-[10px] xl:text-xs uppercase hover:tracking-widest duration-300">
+              <Search className="absolute left-3 xl:left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={18} />
+              <button
+                type="button"
+                onClick={handleSearchFocus}
+                className="absolute right-1.5 xl:right-2 top-1/2 -translate-y-1/2 bg-black text-white py-1.5 px-3 xl:py-2 xl:px-4 2xl:px-5 rounded-xl hover:bg-[#F7A221] transition-all shadow-md font-bold text-[10px] xl:text-xs uppercase tracking-wide"
+              >
                 Search
               </button>
             </div>
+
+            {/* Contact us — right after search */}
+            <HeaderContactLink />
 
             {/* Action icons */}
             <div className="flex items-center lg:gap-3 xl:gap-5 2xl:gap-8 relative z-[500]">
@@ -704,33 +875,35 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
           </div>
         </div>
 
-        {/* ══ DESKTOP BOTTOM NAV ════════════════════════════════════════════════ */}
+        {/* ══ DESKTOP BOTTOM NAV — jewellery promo in old Contact slot ══ */}
         <nav className="hidden lg:block w-full">
-          <div className="container mx-auto px-4">
-            <div className="flex items-center justify-between lg:gap-3 xl:gap-6 2xl:gap-8 py-2">
+          <div className="container mx-auto px-3 xl:px-4">
+            <div className="flex items-center gap-1 xl:gap-2 2xl:gap-4 py-1.5 xl:py-2 min-w-0">
 
-              {/* Logo Spacer */}
-              <div className="w-[110px] xl:w-[140px] 2xl:w-[175px] shrink-0" aria-hidden="true" />
+              {/* Matches live: keep Home off the far left, under the logo column */}
+              <div className="w-[96px] xl:w-[128px] 2xl:w-[175px] shrink-0" aria-hidden="true" />
 
               {/* Left Zone: Home + All Categories */}
-              <div className="flex items-center gap-1 xl:gap-2 shrink-0 min-w-0">
+              <div className="flex items-center gap-0.5 xl:gap-2 shrink-0 min-w-0">
 
                 <Link
                   to="/"
                   onClick={handleHomeClick}
-                  className="home-nav-btn flex items-center gap-1.5 lg:gap-2 px-2 lg:px-2.5 xl:px-3 py-2 rounded-xl
-                             font-bold text-[11px] lg:text-xs uppercase tracking-wide transition-all duration-200
-                             hover:bg-[#F7A221]/10 text-gray-700 hover:text-[#F7A221] group whitespace-nowrap"
+                  className="home-nav-btn flex flex-col xl:flex-row items-center gap-0.5 xl:gap-2
+                             px-1 xl:px-2.5 2xl:px-3 py-1 xl:py-2 rounded-lg xl:rounded-xl
+                             font-bold text-[9px] xl:text-[11px] 2xl:text-xs uppercase tracking-wide
+                             transition-all duration-200 hover:bg-[#F7A221]/10 text-gray-700
+                             hover:text-[#F7A221] group"
                 >
                   <img
                     src={homeIcon}
                     alt="Home"
-                    className="w-4 h-4 lg:w-5 lg:h-5 object-cover animate-bounce-soft group-hover:scale-110 transition-transform shrink-0"
+                    className="w-4 h-4 xl:w-[18px] xl:h-[18px] 2xl:w-5 2xl:h-5 object-cover animate-bounce-soft group-hover:scale-110 transition-transform shrink-0"
                   />
                   <span>Home</span>
                 </Link>
 
-                <div className="h-6 w-[1px] bg-gray-200 mx-0.5 lg:mx-1 shrink-0" />
+                <div className="h-5 xl:h-6 w-px bg-gray-200 mx-0.5 xl:mx-1 shrink-0 hidden xl:block" />
 
                 <NavItemWithDropdown
                   link={{ label: "All Categories" }}
@@ -739,59 +912,67 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                 />
               </div>
 
-              {/* Center Zone: Deal/Arrived/Sale */}
-              <div className="flex-1 lg:max-w-sm xl:max-w-lg 2xl:max-w-xl flex items-center justify-start gap-1 lg:gap-2 xl:gap-4 min-w-0">
+              {/* Center Zone: Deal/Arrived/Sale — scales down on small laptops so jewellery never overlaps */}
+              <div className="flex-1 flex items-stretch justify-evenly min-w-0 overflow-hidden">
                 {bottomNavLinks.map((link, idx) => (
                   <Link
                     key={idx}
                     to={link.path}
-                    className="shrink-0 text-center justify-center flex items-center px-1 lg:px-1.5 xl:px-3 py-2 lg:py-2.5 gap-1 lg:gap-1.5 xl:gap-2 hover:bg-gray-50 rounded-xl transition-all duration-200 group whitespace-nowrap"
+                    title={link.label}
+                    className="min-w-0 flex-1 xl:flex-none max-w-[4.85rem] xl:max-w-none
+                               flex flex-col xl:flex-row items-center justify-center
+                               px-0.5 xl:px-1 2xl:px-2 py-1 xl:py-1.5 2xl:py-2
+                               gap-0 xl:gap-1 2xl:gap-1.5
+                               hover:bg-gray-50 rounded-lg xl:rounded-xl transition-all duration-200 group"
                   >
                     <div
                       className={
                         link.label === "Just Arrived"
-                          ? "transition-transform duration-300 group-hover:scale-125 shrink-0 [&_img]:!w-10 [&_img]:!h-10 lg:[&_img]:!w-[44px] lg:[&_img]:!h-[44px] xl:[&_img]:!w-14 xl:[&_img]:!h-14"
-                          : "transition-transform duration-300 group-hover:scale-125 shrink-0 [&_img]:w-6! [&_img]:h-6! lg:[&_img]:w-7! lg:[&_img]:h-7! xl:[&_img]:w-9! xl:[&_img]:h-9! 2xl:[&_img]:w-10! 2xl:[&_img]:h-10!"
+                          ? "transition-transform duration-300 group-hover:scale-110 shrink-0 [&_img]:!w-7 [&_img]:!h-7 xl:[&_img]:!w-9 xl:[&_img]:!h-9 2xl:[&_img]:!w-14 2xl:[&_img]:!h-14"
+                          : "transition-transform duration-300 group-hover:scale-110 shrink-0 [&_img]:!w-6 [&_img]:!h-6 xl:[&_img]:!w-8 xl:[&_img]:!h-8 2xl:[&_img]:!w-10 2xl:[&_img]:!h-10"
                       }
                     >
                       {link.icon}
                     </div>
-                    <span className="font-bold text-black text-[11px] lg:text-xs xl:text-[0.85rem] relative z-10">
-                      {link.label}
+                    <span className="font-bold text-black relative z-10 text-center min-w-0 max-w-full
+                                     text-[9px] leading-[1.15] xl:text-[11px] xl:leading-none
+                                     2xl:text-[0.85rem]
+                                     line-clamp-2 xl:line-clamp-none xl:whitespace-nowrap">
+                      {link.shortLabel ? (
+                        <>
+                          <span className="2xl:hidden">{link.shortLabel}</span>
+                          <span className="hidden 2xl:inline">{link.label}</span>
+                        </>
+                      ) : (
+                        link.label
+                      )}
                     </span>
                   </Link>
                 ))}
               </div>
 
-              {/* Right Zone: Contact us */}
-              <div className="hidden lg:flex items-center shrink-0 min-w-0">
-                <Link
-                  to="/contact"
-                  className="group relative flex items-center gap-2 lg:gap-2.5 xl:gap-3 px-2.5 lg:px-3 xl:px-4 py-2 lg:py-2.5 xl:py-3 rounded-2xl overflow-hidden transition-all duration-300 hover:bg-white/10 whitespace-nowrap"
-                >
-                  <span className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-gradient-to-r from-white/5 to-white/10 blur-sm" />
-                  <div className="relative z-10 flex-shrink-0 w-8 h-8 lg:w-9 lg:h-9 xl:w-10 xl:h-10 flex items-center justify-center rounded-xl bg-white/5 group-hover:bg-white/10 transition-all duration-300 group-hover:scale-110 group-hover:-rotate-6">
-                    <ImageIcon
-                      className="w-4 h-4 lg:w-8 lg:h-8 object-cover text-zinc-300 group-hover:text-white transition-colors duration-300"
-                      src={audio}
-                      alt="Contact"
-                    />
-                  </div>
-                  <span className="relative z-10 font-semibold text-zinc-900 group-hover:text-yellow-500 text-[11px] lg:text-xs xl:text-sm tracking-wide transition-colors duration-300 whitespace-nowrap">
-                    Contact us
-                  </span>
-                  <svg
-                    className="relative z-10 w-3 h-3 lg:w-3.5 lg:h-3.5 text-zinc-600 group-hover:text-zinc-300 group-hover:translate-x-1 transition-all duration-300 ml-1 shrink-0"
-                    fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </Link>
+              {/* Right Zone: Artificial Jewellery promo — never shrink off the page */}
+              <div className="hidden lg:flex items-center justify-end shrink-0 relative z-[60] pl-1">
+                <FabuniqoJewelleryPromo />
               </div>
 
             </div>
           </div>
         </nav>
+
+        {/* Desktop logo: centered in the full header (search row + Home row) */}
+        <div className="pointer-events-none absolute inset-0 z-[2] hidden lg:block">
+          <div className="container mx-auto flex h-full px-4">
+            <Link
+              to="/"
+              aria-label="Offer Wale Baba home"
+              onClick={handleHomeClick}
+              className="pointer-events-auto flex h-full w-[96px] xl:w-[128px] 2xl:w-[175px] shrink-0 items-center justify-center"
+            >
+              <NavLogo className="block h-auto w-auto max-h-[72%] max-w-[90%] -translate-y-3 xl:-translate-y-4 object-contain object-center" />
+            </Link>
+          </div>
+        </div>
       </header>
 
       {/* ── Mobile Sidebar Overlay ───────────────────────────────────────────── */}
@@ -845,7 +1026,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                 {/* Quick links */}
                 <p className="text-[10px] font-black uppercase text-gray-400 tracking-[0.2em] mb-2">✨ Quick Links</p>
 
-                {/* Home link in sidebar */}
+                {/* 1. Home */}
                 <Link
                   to="/"
                   onClick={() => {
@@ -860,25 +1041,117 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                   <span className="group-hover:text-[#F7A221]">Home</span>
                 </Link>
 
-                {/* Remaining quick links */}
-                {bottomNavLinks.map((link, idx) => (
-                  <Link
-                    key={idx}
-                    to={link.path}
-                    onClick={() => setIsMenuOpen(false)}
-                    className="flex items-center gap-4 p-3 hover:bg-orange-50 rounded-xl transition-all font-bold text-sm group"
+                {/* 2. Categories (Expandable Accordion) */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileCategoriesOpen((prev) => !prev)}
+                    className="w-full flex items-center justify-between p-3 hover:bg-orange-50 rounded-xl transition-all font-bold text-sm group cursor-pointer text-left"
                   >
-                    <span
-                      className={`p-2 bg-gray-50 rounded-lg group-hover:scale-110 transition-transform ${
-                        link.label === "Just Arrived" ? "[&_img]:!h-14 [&_img]:!w-14" : ""
-                      }`}
-                    >
-                      {link.icon}
-                    </span>
-                    <span className="group-hover:text-[#F7A221]">{link.label}</span>
-                  </Link>
-                ))}
+                    <div className="flex items-center gap-4">
+                      <span className="p-2 bg-gray-50 rounded-lg group-hover:scale-110 transition-transform w-[56px] h-[56px] flex items-center justify-center shrink-0">
+                        <LayoutGrid size={24} className="text-[#F7A221] animate-bounce-soft" />
+                      </span>
+                      <span className="group-hover:text-[#F7A221]">Categories</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-gray-500 font-bold bg-gray-100 px-2 py-0.5 rounded-full">
+                        {mobileCategories.length}
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        className={`text-gray-400 transition-transform duration-200 ${
+                          isMobileCategoriesOpen ? "rotate-180 text-[#F7A221]" : ""
+                        }`}
+                      />
+                    </div>
+                  </button>
 
+                  {/* Category Pills inside Accordion */}
+                  {isMobileCategoriesOpen && (
+                    <div className="pl-6 pr-2 pt-1 pb-3 flex flex-wrap gap-1.5 animate-fadeIn">
+                      {mobileCategories.map((cat, i) => (
+                        <div
+                          key={i}
+                          onClick={() => {
+                            setIsMenuOpen(false);
+                            setTimeout(() => navigate(cat.path), 150);
+                          }}
+                          className="px-3 py-1.5 rounded-full border border-gray-200 bg-white text-[11px] font-semibold text-gray-700 hover:bg-[#F7A221] hover:text-white hover:border-[#F7A221] transition-all cursor-pointer whitespace-nowrap active:scale-[.95]"
+                        >
+                          {cat.label}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Customized Gift */}
+                <Link
+                  to="/customize-gift"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center gap-4 p-3 hover:bg-orange-50 rounded-xl transition-all font-bold text-sm group"
+                >
+                  <span className="p-2 bg-gray-50 rounded-lg group-hover:scale-110 transition-transform">
+                    <ImageIcon src={giftIcon} alt="Customized Gift" animation="animate-float" />
+                  </span>
+                  <span className="group-hover:text-[#F7A221]">Customized Gift</span>
+                </Link>
+
+                {/* 4. Today's Deal */}
+                <Link
+                  to="/today-arrival#tagProducts-top"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center gap-4 p-3 hover:bg-orange-50 rounded-xl transition-all font-bold text-sm group"
+                >
+                  <span className="p-2 bg-gray-50 rounded-lg group-hover:scale-110 transition-transform">
+                    <ImageIcon src={deal} alt="Today's Deal" animation="animate-swing" />
+                  </span>
+                  <span className="group-hover:text-[#F7A221]">Today's Deal</span>
+                </Link>
+
+                {/* 5. Just Arrived */}
+                <Link
+                  to="/#best-sellers"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center gap-4 p-3 hover:bg-orange-50 rounded-xl transition-all font-bold text-sm group"
+                >
+                  <span className="p-2 bg-gray-50 rounded-lg group-hover:scale-110 transition-transform [&_img]:!h-14 [&_img]:!w-14">
+                    <ImageIcon
+                      src={arrivals}
+                      alt="Just Arrived"
+                      animation="animate-float"
+                      className="object-center"
+                    />
+                  </span>
+                  <span className="group-hover:text-[#F7A221]">Just Arrived</span>
+                </Link>
+
+                {/* 6. Festive Sale */}
+                <Link
+                  to="/on-sale#tagProducts-top"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center gap-4 p-3 hover:bg-orange-50 rounded-xl transition-all font-bold text-sm group"
+                >
+                  <span className="p-2 bg-gray-50 rounded-lg group-hover:scale-110 transition-transform">
+                    <ImageIcon src={SaleIcon} alt="Festive Sale is Live" animation="animate-flicker" />
+                  </span> 
+                  <span className="group-hover:text-[#F7A221]">Festive Sale is Live</span>
+                </Link>
+
+                {/* 7. Bulk */}
+                <Link
+                  to="/bulk"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center gap-4 p-3 hover:bg-orange-50 rounded-xl transition-all font-bold text-sm group"
+                >
+                  <span className="p-2 bg-gray-50 rounded-lg group-hover:scale-110 transition-transform">
+                    <ImageIcon src={bulkIcon} alt="Bulk" animation="animate-bounce-soft" />
+                  </span>
+                  <span className="group-hover:text-[#F7A221]">Bulk</span>
+                </Link>
+
+                {/* 8. Contact Us */}
                 <Link
                   to="/contact"
                   onClick={() => setIsMenuOpen(false)}
@@ -890,22 +1163,6 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                   <span className="group-hover:text-[#F7A221]">Contact Us</span>
                 </Link>
 
-                {/* Categories — pill chips in sidebar */}
-                <div className="pt-4 border-t">
-                  <p className="text-[10px] font-black uppercase text-gray-400 tracking-[0.2em] mb-4">🔥 Top Categories</p>
-                  <div className="flex flex-wrap gap-2">
-                    {mobileCategories.map((cat, i) => (
-                      <div
-                        key={i}
-                        onClick={() => { setIsMenuOpen(false); setTimeout(() => navigate(cat.path), 150); }}
-                        className="px-3 py-1.5 rounded-full border border-gray-200 bg-white text-[11px] font-semibold text-gray-700 hover:bg-[#F7A221] hover:text-white hover:border-[#F7A221] transition-all cursor-pointer whitespace-nowrap active:scale-[.95]"
-                      >
-                        {cat.label}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
                 {/* Contact / help block */}
                 <div className="pt-6">
                   <div className="bg-gradient-to-r from-black to-gray-900 rounded-2xl p-4 text-white">
@@ -913,8 +1170,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                       <HeadphonesIcon size={10} /> Need Help?
                     </p>
                     <div className="flex flex-col gap-1">
-                      <a href="tel:+919370686008" className="text-sm font-black">+91 93706 86008</a>
-                      <a href="mailto:support.offerwalebaba@gmail.com" className="text-[11px] opacity-80">
+                      <a href="mailto:support.offerwalebaba@gmail.com" className="text-sm font-black break-all">
                         support.offerwalebaba@gmail.com
                       </a>
                     </div>

@@ -13,6 +13,7 @@ import {
   sendReturnChatMessage,
   fetchReturnChat,
   selectOrders,
+  selectOrdersPagination,
   selectActiveOrder,
   selectTracking,
   selectOrderLoading,
@@ -33,6 +34,7 @@ import {
   XCircle, Clock, AlertCircle, ArrowLeft, MapPin,
   Loader2, ShoppingBag, CreditCard,
   MessageSquare, Send, X, Star,
+  Upload, Image as ImageIcon, Video,
 } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { formatInr as fmt } from "../../../utils/formatInr";
@@ -447,7 +449,7 @@ const OrderDetail = ({ orderId, onBack }) => {
           })
         ).unwrap();
         await dispatch(fetchOrderById(oid)).unwrap();
-        dispatch(fetchUserOrders());
+        dispatch(fetchUserOrders({ page: 1, limit: 20 }));
         dispatch(resetPaymentVerification());
         toast.success("Payment successful! Your order is confirmed.", { theme: "dark", autoClose: 3500 });
       } catch (e) {
@@ -640,19 +642,56 @@ const OrderDetail = ({ orderId, onBack }) => {
           { label: "Subtotal", value: fmt(order.subtotal) },
           {
             label: "Delivery",
-            value:
-              order.deliveryCharges === 0
-                ? "FREE"
-                : fmt(order.deliveryCharges),
+            value: (() => {
+              // Same-day: online bill has ₹0 ship; rider collects at door — never show FREE.
+              if (String(order?.fulfillmentMode || "").toLowerCase() === "same_day") {
+                return "Delivery charge pay to the rider at delivery";
+              }
+              const locked = order?.shipmentInfo?.courierCollectableInr;
+              const hasLock = locked != null && Number.isFinite(Number(locked));
+              const frozenDel = order?.shipmentInfo?.courierDeliveryInr;
+              const delivery =
+                hasLock && frozenDel != null && Number.isFinite(Number(frozenDel))
+                  ? Number(frozenDel)
+                  : hasLock &&
+                      order?.paymentInfo?.oosShippingSettlement?.heldDeliveryCharges != null
+                    ? Number(order.paymentInfo.oosShippingSettlement.heldDeliveryCharges)
+                    : Number(order.deliveryCharges) || 0;
+              return delivery === 0 ? "FREE" : fmt(delivery);
+            })(),
+            wide: String(order?.fulfillmentMode || "").toLowerCase() === "same_day",
           },
           { label: "Tax", value: fmt(order.tax) },
           {
             label: "Total",
-            value: fmt(order.totalAmount),
+            value: (() => {
+              const locked = order?.shipmentInfo?.courierCollectableInr;
+              const hasLock = locked != null && Number.isFinite(Number(locked));
+              const frozenTotal = order?.shipmentInfo?.courierFacingTotalInr;
+              if (hasLock && frozenTotal != null && Number.isFinite(Number(frozenTotal))) {
+                return fmt(Number(frozenTotal));
+              }
+              return fmt(order.totalAmount);
+            })(),
             bold: true,
           },
-        ].map(({ label, value, bold }) => (
-          <div key={label} className="min-w-0">
+          ...(function () {
+            const locked = order?.shipmentInfo?.courierCollectableInr;
+            const hasLock = locked != null && Number.isFinite(Number(locked));
+            const due = hasLock
+              ? Number(locked) || 0
+              : Number(order.balanceDueInr) || 0;
+            if (!(due > 0.01)) return [];
+            return [
+              {
+                label: hasLock ? "Pay to courier" : "Balance due",
+                value: fmt(due),
+                bold: true,
+              },
+            ];
+          })(),
+        ].map(({ label, value, bold, wide }) => (
+          <div key={label} className={`min-w-0 ${wide ? "col-span-2 lg:col-span-2" : ""}`}>
 
             <p
               className="
@@ -669,12 +708,13 @@ const OrderDetail = ({ orderId, onBack }) => {
             <p
               className={`
                 mt-1
-                text-xs sm:text-sm
                 break-words
                 ${
-                  bold
-                    ? "font-black text-gray-900"
-                    : "font-bold text-gray-700"
+                  wide
+                    ? "text-[11px] sm:text-xs font-semibold text-amber-800 leading-snug"
+                    : bold
+                      ? "text-xs sm:text-sm font-black text-gray-900"
+                      : "text-xs sm:text-sm font-bold text-gray-700"
                 }
               `}
             >
@@ -1243,19 +1283,22 @@ const OrderDetail = ({ orderId, onBack }) => {
     </div>
 
     {canRaiseReturn ? (
-      <div className="mt-4 space-y-4">
+      <div className="mt-4 space-y-3 sm:space-y-4">
 
-        <p
-          className="
-            text-xs
-            text-gray-500
-            font-medium
-            leading-relaxed
-          "
-        >
-          Returns are available only for damaged or wrong item deliveries.
-          Please provide one unboxing video and at least one image.
-        </p>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-3 sm:px-4 sm:py-3.5">
+          <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-amber-900 mb-2.5">
+            Before you raise a return — mandatory unboxing video
+          </p>
+          <ul className="space-y-2 text-[11px] sm:text-xs font-semibold text-gray-800 leading-snug list-disc pl-4 marker:text-amber-700">
+            <li>Start with the <span className="font-black text-gray-900">sealed / packed parcel</span> as received</li>
+            <li>Record <span className="font-black text-gray-900">continuously start → end</span> (no cuts or edits)</li>
+            <li>Clearly show the <span className="font-black text-gray-900">damaged or wrong item</span></li>
+            <li>Also keep ready <span className="font-black text-gray-900">1–3 clear proof photos</span></li>
+          </ul>
+          <p className="mt-2.5 text-[10px] sm:text-[11px] font-medium text-amber-900/80 leading-snug">
+            Random, edited, partial, or unrelated videos may be rejected. Returns are only for damaged or wrong item deliveries.
+          </p>
+        </div>
 
         {!showReturnForm ? (
           <button
@@ -1265,7 +1308,7 @@ const OrderDetail = ({ orderId, onBack }) => {
               w-full sm:w-auto
               inline-flex items-center justify-center gap-2
               bg-black text-white
-              text-xs
+              text-[11px] sm:text-xs
               font-black
               uppercase tracking-widest
               px-5 py-3
@@ -1278,7 +1321,7 @@ const OrderDetail = ({ orderId, onBack }) => {
             Raise Return Request
           </button>
         ) : (
-          <div className="space-y-3 pt-2">
+          <div className="space-y-3 sm:space-y-3.5 pt-1">
 
             <select
               value={returnReasonType}
@@ -1288,7 +1331,8 @@ const OrderDetail = ({ orderId, onBack }) => {
                 border border-gray-200
                 rounded-xl
                 px-3 py-3
-                text-sm
+                text-sm font-semibold text-gray-900
+                bg-white
               "
             >
               <option value="damaged">
@@ -1313,44 +1357,127 @@ const OrderDetail = ({ orderId, onBack }) => {
                 border border-gray-200
                 rounded-xl
                 px-3 py-3
-                text-sm
+                text-sm font-medium text-gray-900
+                placeholder:text-gray-400
                 resize-none
               "
             />
 
             <div>
-              <p className="text-[11px] font-bold text-gray-500 uppercase mb-1">
-                Submit Unboxing Video
-              </p>
-
-              <input
-                type="file"
-                accept="video/*"
-                onChange={(e) =>
-                  setReturnProofVideo(
-                    e.target.files?.[0] || null
-                  )
-                }
-                className="text-xs w-full"
-              />
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-gray-500">
+                  Unboxing video
+                </p>
+                <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-red-600">
+                  Required
+                </span>
+              </div>
+              <label
+                htmlFor={`return-video-${order.orderId}`}
+                className={`
+                  flex flex-col items-center justify-center gap-1.5
+                  w-full min-h-[84px] sm:min-h-[96px] px-3 py-3.5 sm:py-4
+                  rounded-2xl border-2 border-dashed cursor-pointer
+                  transition-colors
+                  ${returnProofVideo
+                    ? "border-emerald-300 bg-emerald-50/60"
+                    : "border-gray-300 bg-gray-50 hover:border-[#F7A221] hover:bg-amber-50/40"}
+                `}
+              >
+                <input
+                  id={`return-video-${order.orderId}`}
+                  type="file"
+                  accept="video/*"
+                  className="sr-only"
+                  onChange={(e) =>
+                    setReturnProofVideo(
+                      e.target.files?.[0] || null
+                    )
+                  }
+                />
+                {returnProofVideo ? (
+                  <>
+                    <Video size={18} className="text-emerald-700 shrink-0" />
+                    <span className="text-[11px] sm:text-xs font-black text-emerald-900 text-center break-all px-1 max-w-full">
+                      {returnProofVideo.name}
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+                      Tap to replace
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Upload size={18} className="text-gray-500 shrink-0" />
+                    <span className="text-[11px] sm:text-xs font-black text-gray-900 text-center">
+                      Tap to upload unboxing video
+                    </span>
+                    <span className="text-[10px] font-medium text-gray-500 text-center px-1 leading-snug">
+                      Sealed pack → full open, continuous, no edits
+                    </span>
+                  </>
+                )}
+              </label>
             </div>
 
             <div>
-              <p className="text-[11px] font-bold text-gray-500 uppercase mb-1">
-                Proof Images (1-3)
-              </p>
-
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={(e) =>
-                  setReturnProofImages(
-                    Array.from(e.target.files || []).slice(0, 3)
-                  )
-                }
-                className="text-xs w-full"
-              />
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-gray-500">
+                  Proof images (1–3)
+                </p>
+                <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-red-600">
+                  Required
+                </span>
+              </div>
+              <label
+                htmlFor={`return-images-${order.orderId}`}
+                className={`
+                  flex flex-col items-center justify-center gap-1.5
+                  w-full min-h-[76px] sm:min-h-[88px] px-3 py-3.5 sm:py-4
+                  rounded-2xl border-2 border-dashed cursor-pointer
+                  transition-colors
+                  ${returnProofImages.length
+                    ? "border-emerald-300 bg-emerald-50/60"
+                    : "border-gray-300 bg-gray-50 hover:border-[#F7A221] hover:bg-amber-50/40"}
+                `}
+              >
+                <input
+                  id={`return-images-${order.orderId}`}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={(e) =>
+                    setReturnProofImages(
+                      Array.from(e.target.files || []).slice(0, 3)
+                    )
+                  }
+                />
+                {returnProofImages.length ? (
+                  <>
+                    <ImageIcon size={18} className="text-emerald-700 shrink-0" />
+                    <span className="text-[11px] sm:text-xs font-black text-emerald-900">
+                      {returnProofImages.length}/3 image
+                      {returnProofImages.length > 1 ? "s" : ""} selected
+                    </span>
+                    <span className="text-[10px] font-medium text-emerald-800 text-center break-all px-1 max-w-full leading-snug">
+                      {returnProofImages.map((f) => f.name).join(", ")}
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+                      Tap to replace
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <ImageIcon size={18} className="text-gray-500 shrink-0" />
+                    <span className="text-[11px] sm:text-xs font-black text-gray-900 text-center">
+                      Tap to upload proof photos
+                    </span>
+                    <span className="text-[10px] font-medium text-gray-500 text-center leading-snug">
+                      Up to 3 clear images of damage / wrong item
+                    </span>
+                  </>
+                )}
+              </label>
             </div>
 
             {returnRequestError?.message && (
@@ -1421,7 +1548,7 @@ const OrderDetail = ({ orderId, onBack }) => {
                       fetchOrderById(order.orderId)
                     ).unwrap();
 
-                    dispatch(fetchUserOrders());
+                    dispatch(fetchUserOrders({ page: 1, limit: 20 }));
 
                     setShowReturnForm(false);
                     setReturnReasonMessage("");
@@ -1647,24 +1774,22 @@ const OrderDetail = ({ orderId, onBack }) => {
           {/* Messages Feed */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
             {order?.returnInfo?.requestedAt && (() => {
-              const reqAt = new Date(order.returnInfo.requestedAt);
-              const windowDays = order?.returnInfo?.windowDays ?? 2;
-              const deadline = new Date(reqAt.getTime() + windowDays * 24 * 60 * 60 * 1000);
-              const remainingMs = deadline.getTime() - Date.now();
-              const isExpired = remainingMs <= 0;
-              
-              if (isExpired) {
+              const isChatActive =
+                order.returnInfo.isChatActive !== undefined
+                  ? Boolean(order.returnInfo.isChatActive)
+                  : !order.returnInfo.chatClosedAt;
+
+              if (!isChatActive) {
                 return (
                   <div className="bg-red-50 border border-red-100 rounded-lg p-2.5 text-center text-[11px] text-red-700 font-medium">
-                    This support chat session is closed (expired after {windowDays} days).
+                    This support chat session is closed. You can still read past messages.
                   </div>
                 );
               }
 
-              const hoursLeft = Math.ceil(remainingMs / (1000 * 60 * 60));
               return (
-                <div className="bg-amber-50 border border-amber-100 rounded-lg p-2.5 text-center text-[11px] text-amber-800 font-medium">
-                  Support chat is active. Window closes in {hoursLeft} hours.
+                <div className="bg-emerald-50 border border-emerald-100 rounded-lg p-2.5 text-center text-[11px] text-emerald-800 font-medium">
+                  Support chat is active. Our team will respond here.
                 </div>
               );
             })()}
@@ -1701,16 +1826,19 @@ const OrderDetail = ({ orderId, onBack }) => {
             <div ref={chatEndRef} />
           </div>
 
-          {/* Footer Input */}
+          {/* Footer Input — locked when admin closed the session */}
           {(() => {
-            const reqAt = order?.returnInfo?.requestedAt ? new Date(order.returnInfo.requestedAt) : null;
-            const windowDays = order?.returnInfo?.windowDays ?? 2;
-            const isExpired = reqAt ? (Date.now() > reqAt.getTime() + windowDays * 24 * 60 * 60 * 1000) : true;
+            const hasReturn = Boolean(order?.returnInfo?.requestedAt);
+            const isChatActive = hasReturn
+              ? (order.returnInfo.isChatActive !== undefined
+                  ? Boolean(order.returnInfo.isChatActive)
+                  : !order.returnInfo.chatClosedAt)
+              : false;
 
-            if (isExpired) {
+            if (!isChatActive) {
               return (
                 <div className="p-4 border-t border-slate-100 bg-slate-100 text-center text-xs font-semibold text-slate-500">
-                  Chat disabled (support window expired)
+                  Chat session closed — messaging disabled
                 </div>
               );
             }
@@ -1756,10 +1884,13 @@ const OrderDetail = ({ orderId, onBack }) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // UserOrders — Main Component
 // ─────────────────────────────────────────────────────────────────────────────
+const ORDERS_PAGE_SIZE = 20;
+
 const UserOrders = () => {
   const dispatch = useDispatch();
   const location = useLocation();
-  const orders = useSelector(selectOrders);
+  const orders = useSelector(selectOrders) || [];
+  const pagination = useSelector(selectOrdersPagination) || {};
   const loading = useSelector(selectOrderLoading);
   const error = useSelector(selectOrderError);
 
@@ -1767,9 +1898,20 @@ const UserOrders = () => {
 );
 
   useEffect(() => {
-    dispatch(fetchUserOrders());
+    dispatch(fetchUserOrders({ page: 1, limit: ORDERS_PAGE_SIZE }));
     return () => dispatch(clearOrderErrors());
   }, [dispatch]);
+
+  const handleLoadMore = () => {
+    if (loading.fetchMore || !pagination.hasMore) return;
+    dispatch(
+      fetchUserOrders({
+        page: (Number(pagination.page) || 1) + 1,
+        limit: ORDERS_PAGE_SIZE,
+        append: true,
+      })
+    );
+  };
 
   // ── Detail view ──────────────────────────────────────────────────────────
   if (activeOrderId) {
@@ -1782,7 +1924,7 @@ const UserOrders = () => {
   }
 
   // ── Loading ──────────────────────────────────────────────────────────────
-  if (loading.fetch) {
+  if (loading.fetch && orders.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-32 gap-4">
         <Loader2 size={28} className="text-gray-300 animate-spin" />
@@ -1794,7 +1936,7 @@ const UserOrders = () => {
   }
 
   // ── Error ────────────────────────────────────────────────────────────────
-  if (error.fetch) {
+  if (error.fetch && orders.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-32 gap-4 text-center">
         <AlertCircle size={32} className="text-red-300" />
@@ -1802,7 +1944,7 @@ const UserOrders = () => {
           {error.fetch.message || "Failed to load orders"}
         </p>
         <button
-          onClick={() => dispatch(fetchUserOrders())}
+          onClick={() => dispatch(fetchUserOrders({ page: 1, limit: ORDERS_PAGE_SIZE }))}
           className="flex items-center gap-2 text-xs font-black uppercase tracking-wider bg-[#F7A221] text-white px-6 py-3 rounded-xl hover:bg-black transition-colors"
         >
           <RefreshCw size={13} /> Retry
@@ -1847,7 +1989,9 @@ const UserOrders = () => {
     </h1>
 
     <p className="mt-1 text-[11px] sm:text-sm font-bold uppercase tracking-[0.25em] text-gray-400">
-      {orders.length} Order{orders.length !== 1 ? "s" : ""}
+      {Number(pagination.total) > 0
+        ? `${pagination.total} Order${Number(pagination.total) !== 1 ? "s" : ""}`
+        : `${orders.length} Order${orders.length !== 1 ? "s" : ""}`}
     </p>
   </header>
 
@@ -2013,6 +2157,26 @@ const UserOrders = () => {
       </button>
     ))}
   </div>
+
+  {pagination.hasMore && (
+    <div className="flex justify-center pt-2">
+      <button
+        type="button"
+        onClick={handleLoadMore}
+        disabled={loading.fetchMore}
+        className="inline-flex items-center gap-2 rounded-xl bg-black px-6 py-3 text-[11px] font-black uppercase tracking-widest text-white transition-colors hover:bg-[#F7A221] hover:text-black disabled:opacity-60"
+      >
+        {loading.fetchMore ? (
+          <>
+            <Loader2 size={14} className="animate-spin" />
+            Loading…
+          </>
+        ) : (
+          "Load more"
+        )}
+      </button>
+    </div>
+  )}
 </div>
   );
 };

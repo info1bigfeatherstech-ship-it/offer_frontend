@@ -6,8 +6,11 @@ import {
   useGetAdminReturnRequestsQuery,
   useInitiateAdminReturnRefundMutation,
   useAdminReturnReversePickupRetryMutation,
+  useAdminReturnReversePickupSyncMutation,
+  useAdminReturnReversePickupInitiateMutation,
   useGetAdminReturnChatQuery,
   useSendAdminReturnChatMessageMutation,
+  useCloseAdminReturnChatSessionMutation,
 } from "../../ADMIN_REDUX_MANAGEMENT/order_management/adminOrdersApi";
 
 function fmtDate(v) {
@@ -48,6 +51,7 @@ export default function ReturnsRefundsTab() {
   });
 
   const [sendChatMessage, sendChatState] = useSendAdminReturnChatMessageMutation();
+  const [closeChatSession, closeChatState] = useCloseAdminReturnChatSessionMutation();
 
   const handleSendAdminChatMessage = async (e) => {
     e.preventDefault();
@@ -57,6 +61,19 @@ export default function ReturnsRefundsTab() {
       setChatMessage("");
     } catch (err) {
       alert(err.data?.message || err.message || "Failed to send message");
+    }
+  };
+
+  const handleCloseChatSession = async () => {
+    if (!selectedOrderId) return;
+    const ok = window.confirm(
+      "Close this support chat session? Customer and admin will both be unable to send new messages. Past messages stay visible."
+    );
+    if (!ok) return;
+    try {
+      await closeChatSession(selectedOrderId).unwrap();
+    } catch (err) {
+      alert(err.data?.message || err.message || "Failed to close chat session");
     }
   };
 
@@ -87,10 +104,34 @@ export default function ReturnsRefundsTab() {
     String(selected?.returnInfo?.status || "").toLowerCase()
   );
   const retSt = String(selected?.returnInfo?.status || "").toLowerCase();
-  const hasRev = Boolean(selected?.returnInfo?.reverseAwbCode || selected?.returnInfo?.reverseTrackingNumber);
-  const canRetryReverse = retSt === "approval_failed" || (retSt === "approved" && !hasRev);
+  const hasReverseCreated = Boolean(
+    selected?.returnInfo?.reverseShipmentId ||
+      selected?.returnInfo?.reverseShiprocketOrderId ||
+      selected?.returnInfo?.reverseAwbCode ||
+      selected?.returnInfo?.reverseTrackingNumber
+  );
+  const hasReverseAwb = Boolean(
+    selected?.returnInfo?.reverseAwbCode || selected?.returnInfo?.reverseTrackingNumber
+  );
+  const reverseChannelOrderId = hasReverseCreated
+    ? selected?.returnInfo?.reverseChannelOrderId ||
+      (selected?.orderId ? `${selected.orderId}-RET` : null)
+    : null;
+  // Retry only when create failed or approved with no Shiprocket return yet (avoid duplicates).
+  const canRetryReverse =
+    retSt === "approval_failed" || (retSt === "approved" && !hasReverseCreated);
+  const canSyncReverse =
+    Boolean(selectedOrderId) &&
+    !["requested", "rejected"].includes(retSt) &&
+    (hasReverseCreated || retSt === "approved" || retSt === "approval_failed");
+  const canInitiateReverse =
+    hasReverseCreated &&
+    !hasReverseAwb &&
+    ["approved", "approval_failed", "reverse_pickup_created", "pickup_in_progress"].includes(retSt);
 
   const [retryReverse, retryReverseState] = useAdminReturnReversePickupRetryMutation();
+  const [syncReverse, syncReverseState] = useAdminReturnReversePickupSyncMutation();
+  const [initiateReverse, initiateReverseState] = useAdminReturnReversePickupInitiateMutation();
   const topError = useMemo(
     () =>
       error?.data?.message ||
@@ -98,8 +139,20 @@ export default function ReturnsRefundsTab() {
       decideState.error?.data?.message ||
       refundState.error?.data?.message ||
       retryReverseState.error?.data?.message ||
+      syncReverseState.error?.data?.message ||
+      initiateReverseState.error?.data?.message ||
+      closeChatState.error?.data?.message ||
       null,
-    [error, detail.error, decideState.error, refundState.error, retryReverseState.error]
+    [
+      error,
+      detail.error,
+      decideState.error,
+      refundState.error,
+      retryReverseState.error,
+      syncReverseState.error,
+      initiateReverseState.error,
+      closeChatState.error,
+    ]
   );
 
   return (
@@ -117,6 +170,7 @@ export default function ReturnsRefundsTab() {
             <option value="approved">Approved</option>
             <option value="pickup_in_progress">Pickup in progress</option>
             <option value="in_transit_to_warehouse">In transit to warehouse</option>
+            <option value="approval_failed">Approval failed</option>
             <option value="refund_pending">Refund pending</option>
             <option value="refunded">Refunded</option>
             <option value="rejected">Rejected</option>
@@ -152,7 +206,23 @@ export default function ReturnsRefundsTab() {
                 <p className="text-xs text-slate-500 mt-1">{r.customerName || "Customer"} · {r.customerPhone || "—"}</p>
                 <p className="text-[11px] mt-1 text-slate-600">
                   {r.returnInfo?.reasonType || "—"} · {r.returnInfo?.status || "—"}
+                  {r.returnInfo?.reverseProviderStatus
+                    ? ` · ${r.returnInfo.reverseProviderStatus}`
+                    : ""}
                 </p>
+                {(r.returnInfo?.reverseShipmentId ||
+                  r.returnInfo?.reverseShiprocketOrderId ||
+                  r.returnInfo?.reverseAwbCode ||
+                  r.returnInfo?.reverseTrackingNumber) && (
+                  <p className="text-[10px] mt-1 text-indigo-700 font-semibold truncate">
+                    SR: {r.returnInfo?.reverseChannelOrderId || `${r.orderId}-RET`}
+                    {r.returnInfo?.reverseAwbCode
+                      ? ` · AWB ${r.returnInfo.reverseAwbCode}`
+                      : r.returnInfo?.reverseShiprocketOrderId || r.returnInfo?.reverseShipmentId
+                        ? ` · #${r.returnInfo?.reverseShiprocketOrderId || r.returnInfo?.reverseShipmentId}`
+                        : ""}
+                  </p>
+                )}
               </button>
             ))}
           </div>
@@ -170,7 +240,7 @@ export default function ReturnsRefundsTab() {
                     Requested: {fmtDate(selected.returnInfo?.requestedAt)} · Status: {selected.returnInfo?.status || "—"}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   {selected?.returnInfo?.requestedAt && (
                     <div className="relative inline-block">
                       <button
@@ -178,7 +248,6 @@ export default function ReturnsRefundsTab() {
                         onClick={() => setIsChatOpen(true)}
                         className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 text-xs font-semibold rounded-lg bg-white hover:bg-slate-50 transition-colors shadow-xs cursor-pointer text-slate-700"
                       >
-                        {/* Using HTML bubble character as simple clean fallback if icons not loaded, but styling is extremely clean */}
                         💬 Chat with Customer
                       </button>
                       {adminUnreadCount > 0 && (
@@ -190,6 +259,22 @@ export default function ReturnsRefundsTab() {
                         </span>
                       )}
                     </div>
+                  )}
+                  {selected?.returnInfo?.requestedAt &&
+                    (selected.returnInfo.isChatActive !== false && !selected.returnInfo.chatClosedAt) && (
+                    <button
+                      type="button"
+                      onClick={handleCloseChatSession}
+                      disabled={closeChatState.isLoading}
+                      className="px-3 py-1.5 border border-red-200 text-xs font-semibold rounded-lg bg-red-50 text-red-700 hover:bg-red-100 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {closeChatState.isLoading ? "Closing…" : "Close chat session"}
+                    </button>
+                  )}
+                  {selected?.returnInfo?.chatClosedAt && (
+                    <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-1.5 rounded bg-slate-200 text-slate-600">
+                      Chat closed
+                    </span>
                   )}
                   <span className="text-xs px-2 py-1.5 rounded bg-slate-100 text-slate-700 font-semibold">
                     Payment: {selected.paymentStatus || "—"}
@@ -207,6 +292,16 @@ export default function ReturnsRefundsTab() {
                 )}
                 <p className="mt-1"><span className="font-semibold">Reverse status:</span> {selected.returnInfo?.reverseProviderStatus || "—"}</p>
                 <p className="mt-1"><span className="font-semibold">Last sync:</span> {fmtDate(selected.returnInfo?.reverseLastSyncAt)}</p>
+                {hasReverseCreated && (
+                  <div className="mt-3 pt-3 border-t border-slate-200 space-y-1 text-xs text-slate-700">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Shiprocket return</p>
+                    <p><span className="font-semibold">Return order id:</span> {reverseChannelOrderId || "—"}</p>
+                    <p><span className="font-semibold">Shiprocket order id:</span> {selected.returnInfo?.reverseShiprocketOrderId || "—"}</p>
+                    <p><span className="font-semibold">Reverse shipment id:</span> {selected.returnInfo?.reverseShipmentId || "—"}</p>
+                    <p><span className="font-semibold">Reverse AWB:</span> {selected.returnInfo?.reverseAwbCode || selected.returnInfo?.reverseTrackingNumber || "—"}</p>
+                    <p><span className="font-semibold">Courier:</span> {selected.returnInfo?.reverseCourier || "—"}</p>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -274,33 +369,81 @@ export default function ReturnsRefundsTab() {
                 </div>
               )}
 
-              {canRetryReverse && (
-                <div className="border-t border-slate-100 pt-3">
-                  <p className="text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">
+              {(canRetryReverse || canSyncReverse || canInitiateReverse || selected.returnInfo?.reverseLastError) && (
+                <div className="border-t border-slate-100 pt-3 space-y-2">
+                  <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">
                     Reverse pickup (Shiprocket)
                   </p>
-                  <button
-                    type="button"
-                    disabled={retryReverseState.isLoading}
-                    onClick={async () => {
-                      await retryReverse({ orderId: selected.orderId });
-                    }}
-                    className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold disabled:opacity-50"
-                  >
-                    {retryReverseState.isLoading ? "Retrying…" : "Retry reverse pickup"}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    {canInitiateReverse && (
+                      <button
+                        type="button"
+                        disabled={initiateReverseState.isLoading}
+                        onClick={async () => {
+                          const ok = window.confirm(
+                            "Assign return AWB on Shiprocket (same as panel Initiate Return)?"
+                          );
+                          if (!ok) return;
+                          await initiateReverse({ orderId: selected.orderId });
+                        }}
+                        className="px-4 py-2 rounded-lg bg-violet-600 text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        {initiateReverseState.isLoading ? "Initiating…" : "Initiate reverse (assign AWB)"}
+                      </button>
+                    )}
+                    {canSyncReverse && (
+                      <button
+                        type="button"
+                        disabled={syncReverseState.isLoading}
+                        onClick={async () => {
+                          await syncReverse({ orderId: selected.orderId });
+                        }}
+                        className="px-4 py-2 rounded-lg bg-slate-800 text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        {syncReverseState.isLoading ? "Syncing…" : "Sync reverse status"}
+                      </button>
+                    )}
+                    {canRetryReverse && (
+                      <button
+                        type="button"
+                        disabled={retryReverseState.isLoading}
+                        onClick={async () => {
+                          const ok = window.confirm(
+                            "Create reverse pickup on Shiprocket? Only use when create previously failed."
+                          );
+                          if (!ok) return;
+                          await retryReverse({ orderId: selected.orderId });
+                        }}
+                        className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        {retryReverseState.isLoading ? "Retrying…" : "Retry reverse pickup"}
+                      </button>
+                    )}
+                  </div>
+                  {canInitiateReverse && (
+                    <p className="text-[11px] text-amber-700 font-semibold">
+                      Return exists on Shiprocket but AWB is pending — use Initiate reverse (not Retry).
+                    </p>
+                  )}
                   {selected.returnInfo?.reverseLastError && (
-                    <p className="text-xs text-red-600 mt-2">Last error: {selected.returnInfo.reverseLastError}</p>
+                    <p className="text-xs text-red-600">Last error: {selected.returnInfo.reverseLastError}</p>
                   )}
                 </div>
               )}
 
               {canRefund && (
-                <div className="border-t border-slate-100 pt-3">
+                <div className="border-t border-slate-100 pt-3 space-y-2">
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Return is at warehouse. Refund is not automatic — click only after QC if you want to refund the online amount paid.
+                  </p>
                   <button
                     type="button"
                     disabled={refundState.isLoading}
                     onClick={async () => {
+                      const ok = window.confirm(
+                        "Initiate refund of the online amount paid for this return? This cannot be undone from here."
+                      );
+                      if (!ok) return;
                       await initiateRefund({ orderId: selected.orderId });
                     }}
                     className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold disabled:opacity-50"
@@ -356,24 +499,32 @@ export default function ReturnsRefundsTab() {
             {/* Messages Feed */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
               {selected.returnInfo?.requestedAt && (() => {
-                const reqAt = new Date(selected.returnInfo.requestedAt);
-                const windowDays = selected.returnInfo?.windowDays ?? 2;
-                const deadline = new Date(reqAt.getTime() + windowDays * 24 * 60 * 60 * 1000);
-                const remainingMs = deadline.getTime() - Date.now();
-                const isExpired = remainingMs <= 0;
+                const isChatActive =
+                  chatData?.isChatActive !== undefined
+                    ? Boolean(chatData.isChatActive)
+                    : selected.returnInfo.isChatActive !== undefined
+                      ? Boolean(selected.returnInfo.isChatActive)
+                      : !selected.returnInfo.chatClosedAt;
 
-                if (isExpired) {
+                if (!isChatActive) {
                   return (
                     <div className="bg-red-50 border border-red-100 rounded-lg p-2.5 text-center text-[11px] text-red-700 font-medium">
-                      This support chat session is closed (expired after {windowDays} days).
+                      Chat session closed. Messaging locked for customer and admin.
                     </div>
                   );
                 }
 
-                const hoursLeft = Math.ceil(remainingMs / (1000 * 60 * 60));
                 return (
-                  <div className="bg-amber-50 border border-amber-100 rounded-lg p-2.5 text-center text-[11px] text-amber-800 font-medium">
-                    Support chat is active. Window closes in {hoursLeft} hours.
+                  <div className="bg-emerald-50 border border-emerald-100 rounded-lg p-2.5 text-center text-[11px] text-emerald-800 font-medium flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <span>Support chat is active (no auto-expiry).</span>
+                    <button
+                      type="button"
+                      onClick={handleCloseChatSession}
+                      disabled={closeChatState.isLoading}
+                      className="shrink-0 px-2.5 py-1 rounded-md bg-red-600 text-white text-[10px] font-bold uppercase tracking-wide hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {closeChatState.isLoading ? "Closing…" : "Close session"}
+                    </button>
                   </div>
                 );
               })()}
@@ -409,16 +560,19 @@ export default function ReturnsRefundsTab() {
               <div ref={chatEndRef} />
             </div>
 
-            {/* Footer Input */}
+            {/* Footer Input — locked when session closed by admin */}
             {(() => {
-              const reqAt = selected.returnInfo?.requestedAt ? new Date(selected.returnInfo.requestedAt) : null;
-              const windowDays = selected.returnInfo?.windowDays ?? 2;
-              const isExpired = reqAt ? (Date.now() > reqAt.getTime() + windowDays * 24 * 60 * 60 * 1000) : true;
+              const isChatActive =
+                chatData?.isChatActive !== undefined
+                  ? Boolean(chatData.isChatActive)
+                  : selected.returnInfo?.isChatActive !== undefined
+                    ? Boolean(selected.returnInfo.isChatActive)
+                    : !selected.returnInfo?.chatClosedAt;
 
-              if (isExpired) {
+              if (!isChatActive) {
                 return (
                   <div className="p-4 border-t border-slate-100 bg-slate-100 text-center text-xs font-semibold text-slate-500">
-                    Chat disabled (support window expired)
+                    Chat session closed — messaging disabled on both sides
                   </div>
                 );
               }

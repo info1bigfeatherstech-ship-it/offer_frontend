@@ -8,7 +8,9 @@ import {
   useAdminFulfillmentEnsureShipmentMutation,
   useAdminFulfillmentManifestMutation,
   useAdminFulfillmentRetryPickupMutation,
+  useAdminFulfillmentReassignCourierMutation,
   useAdminFulfillmentSchedulePickupMutation,
+  useAdminFulfillmentSelfPickupMutation,
   useAdminFulfillmentSyncShiprocketMutation,
   useAdminFulfillmentShippingLabelMutation,
   useGetAdminPickupCalendarQuery,
@@ -18,6 +20,8 @@ import AdminPendingOrderEditPanel from "./AdminPendingOrderEditPanel";
 import AdminPendingAddressPanel from "./AdminPendingAddressPanel";
 import OrderShipmentTrackingPanel from "./OrderShipmentTrackingPanel";
 import OrderPaymentSummaryCard from "./OrderPaymentSummaryCard";
+import { filterCapsForPackingViewer } from "../../roles";
+import { chooseLabelSource } from "./chooseLabelSource";
 
 /** @deprecated Prefer shipmentOps.opsState — kept for legacy sync heuristics only. */
 function isPickupBookedOnOrder(ship, opsState) {
@@ -43,8 +47,10 @@ const FULFILLMENT_PRIMARY_ACTION_LABELS = {
   downloadLabel: "Download label",
   syncShiprocket: "Refresh Shiprocket",
   refreshTracking: "Refresh tracking",
+  reassignCourier: "Reassign courier",
   retryPickup: "Retry pickup",
   cancelShipment: "Cancel on Shiprocket",
+  selfPickup: "Self pickup",
 };
 
 const EXCEPTION_OPS_STATES = new Set([
@@ -104,6 +110,46 @@ function formatInr(amount) {
     currency: "INR",
     maximumFractionDigits: 2,
   }).format(n);
+}
+
+/**
+ * Admin-only: customer checkout shipping vs courier (SR/Shipmozo) freight after Ship Now.
+ * Never used on storefront / labels — display helper only.
+ */
+function resolveAdminShippingCompare(order) {
+  if (!order) return null;
+  const oos = order.paymentInfo?.oosShippingSettlement;
+  const ship = order.shipmentInfo || {};
+  const hasAwb = Boolean(String(ship.awbCode || ship.trackingNumber || "").trim());
+
+  const oosActual =
+    oos?.actualFreightInr != null && Number.isFinite(Number(oos.actualFreightInr))
+      ? Number(oos.actualFreightInr)
+      : null;
+  const splitFreight =
+    order.deliveryFreightInr != null && Number.isFinite(Number(order.deliveryFreightInr))
+      ? Number(order.deliveryFreightInr)
+      : null;
+
+  // After Ship Now only: settled OOS freight, or AWB + known courier freight split.
+  const settledOos = Boolean(oos) && oos.pending === false && oosActual != null && oosActual >= 0;
+  const shippedWithFreight = hasAwb && splitFreight != null && splitFreight >= 0;
+  if (!settledOos && !shippedWithFreight) return null;
+
+  const courierFreightInr = settledOos ? oosActual : splitFreight;
+  const customerCheckoutInr =
+    oos?.heldDeliveryCharges != null && Number.isFinite(Number(oos.heldDeliveryCharges))
+      ? Number(oos.heldDeliveryCharges)
+      : Number(order.deliveryCharges) || 0;
+
+  return {
+    customerCheckoutInr,
+    courierFreightInr,
+    freightSource: settledOos
+      ? oos.freightSource || "oos_settled"
+      : "delivery_freight_split",
+    providerLabel: "Courier / SR",
+  };
 }
 
 function formatKg(kg) {
@@ -177,7 +223,13 @@ function isShiprocketRtoStatus(orderStatus, providerStatus) {
   return /\brto\b/i.test(ps) || /return to origin/i.test(ps);
 }
 
-function labelOrderStatus(raw, providerStatus) {
+function labelOrderStatus(raw, providerStatus, fulfillmentMode) {
+  if (
+    String(fulfillmentMode || "").toLowerCase() === "self_pickup" ||
+    String(providerStatus || "").toUpperCase() === "SELF_PICKUP"
+  ) {
+    return "Self pickup";
+  }
   if (isShiprocketRtoStatus(raw, providerStatus)) {
     const ps = String(providerStatus || "").trim();
     return ps || "RTO";
@@ -229,7 +281,9 @@ function normalizeTrackingEvents(rawEvents = []) {
       status: event?.status || "Shipment update",
       description: event?.description || null,
       location: event?.location || null,
-      timestamp: event?.timestamp || event?.at || null,
+      // Shipmozo scans use `date`/`time`; Shiprocket often uses `at`/`timestamp`
+      timestamp:
+        event?.timestamp || event?.at || event?.time || event?.date || event?.datetime || null,
     }))
     .filter((event) => event.status || event.description || event.timestamp);
 }
@@ -428,6 +482,7 @@ export default function AdminOrderDetailView({
   order,
   /** From staff GET /orders/items/:id — server-evaluated payment gate for Shiprocket */
   fulfillmentPaymentGate,
+  packingViewer = false,
   tracking,
   trackingLoading,
   trackingError,
@@ -458,7 +513,9 @@ export default function AdminOrderDetailView({
   const [fulfillmentManifest, manifestState] = useAdminFulfillmentManifestMutation();
   const [shippingLabel, labelState] = useAdminFulfillmentShippingLabelMutation();
   const [cancelShipment, cancelState] = useAdminFulfillmentCancelShipmentMutation();
+  const [selfPickup, selfPickupState] = useAdminFulfillmentSelfPickupMutation();
   const [retryPickup, retryPickupState] = useAdminFulfillmentRetryPickupMutation();
+  const [reassignCourier, reassignCourierState] = useAdminFulfillmentReassignCourierMutation();
   const [bulkConfirm, bulkConfirmState] = useAdminBulkApprovalConfirmMutation();
   const [bulkCancel, bulkCancelState] = useAdminBulkApprovalCancelMutation();
 
@@ -493,7 +550,9 @@ export default function AdminOrderDetailView({
     syncShiprocketState.isLoading ||
     labelState.isLoading ||
     cancelState.isLoading ||
+    selfPickupState.isLoading ||
     retryPickupState.isLoading ||
+    reassignCourierState.isLoading ||
     bulkConfirmState.isLoading ||
     bulkCancelState.isLoading;
 
@@ -521,7 +580,8 @@ export default function AdminOrderDetailView({
     : null;
 
   const carrierPaymentReady = carrierFulfilmentPaymentReady(order, fulfillmentPaymentGate);
-  const canRunFulfillmentActions = !fulfillmentActionsBlocked && carrierPaymentReady;
+  const canRunFulfillmentActions =
+    !packingViewer && !fulfillmentActionsBlocked && carrierPaymentReady;
   const carrierPaymentHint =
     fulfillmentActionsBlocked
       ? null
@@ -532,6 +592,7 @@ export default function AdminOrderDetailView({
           : null;
 
   useEffect(() => {
+    if (packingViewer) return;
     if (!orderId || !order || loading) return;
     const srId = order?.shipmentInfo?.shiprocketOrderId;
     if (!srId || fulfillmentActionsBlocked) return;
@@ -577,6 +638,7 @@ export default function AdminOrderDetailView({
     syncShiprocket,
     refreshOrder,
     onRefreshTracking,
+    packingViewer,
   ]);
 
   const fetchInvoiceObjectUrl = useCallback(async () => {
@@ -632,50 +694,59 @@ export default function AdminOrderDetailView({
     }
   }, [orderId, fetchInvoiceObjectUrl]);
 
-  const fetchShippingLabelBlob = useCallback(async () => {
-    const res = await axiosInstance.get(
-      `/orders/admin/items/${encodeURIComponent(String(orderId))}/fulfillment/shipping-label-file`,
-      { responseType: "blob" }
-    );
-    if (res.headers["content-type"]?.includes("application/json")) {
-      const t = await res.data.text();
-      const j = JSON.parse(t);
-      throw new Error(j?.message || "Label fetch failed.");
-    }
-    const rawCt = String(res.headers["content-type"] || "application/pdf").split(";")[0].trim();
-    return {
-      blob: new Blob([res.data], { type: rawCt || "application/pdf" }),
-      filename: (() => {
-        const isSm =
-          String(order?.shippingProvider || order?.shipmentInfo?.provider || "")
-            .toLowerCase() === "shipmozo";
-        let filename = `${isSm ? "Shipmozo" : "Shiprocket"}-label-${String(orderId)
-          .replace(/[^\w.-]+/g, "_")
-          .slice(0, 80)}.pdf`;
-        const dispo = res.headers["content-disposition"];
-        if (dispo) {
-          const m = /filename\*?=(?:UTF-8''|"?)([^";\n]+)/i.exec(dispo);
-          if (m && m[1]) filename = decodeURIComponent(m[1].replace(/"/g, "").trim());
-        }
-        return filename;
-      })(),
-    };
-  }, [orderId, order?.shippingProvider, order?.shipmentInfo?.provider]);
+  const fetchShippingLabelBlob = useCallback(
+    async (labelSource) => {
+      const res = await axiosInstance.get(
+        `/orders/admin/items/${encodeURIComponent(String(orderId))}/fulfillment/shipping-label-file?labelSource=${encodeURIComponent(labelSource)}`,
+        { responseType: "blob" }
+      );
+      if (res.headers["content-type"]?.includes("application/json")) {
+        const t = await res.data.text();
+        const j = JSON.parse(t);
+        throw new Error(j?.message || "Label fetch failed.");
+      }
+      const rawCt = String(res.headers["content-type"] || "application/pdf").split(";")[0].trim();
+      return {
+        blob: new Blob([res.data], { type: rawCt || "application/pdf" }),
+        filename: (() => {
+          const safeId = String(orderId).replace(/[^\w.-]+/g, "_").slice(0, 80);
+          const isSm =
+            String(order?.shippingProvider || order?.shipmentInfo?.provider || "")
+              .toLowerCase() === "shipmozo";
+          let filename =
+            labelSource === "custom"
+              ? `Shipping-label-${safeId}.pdf`
+              : `${isSm ? "Shipmozo" : "Shiprocket"}-label-${safeId}.pdf`;
+          const dispo = res.headers["content-disposition"];
+          if (dispo) {
+            const m = /filename\*?=(?:UTF-8''|"?)([^";\n]+)/i.exec(dispo);
+            if (m && m[1]) filename = decodeURIComponent(m[1].replace(/"/g, "").trim());
+          }
+          return filename;
+        })(),
+      };
+    },
+    [orderId, order?.shippingProvider, order?.shipmentInfo?.provider]
+  );
 
   const openShippingLabelInNewTab = useCallback(async () => {
     if (!orderId) return;
+    const labelSource = await chooseLabelSource();
+    if (!labelSource) return;
     setActionMsg(null);
     setLabelDownloadBusy(true);
     let objectUrl;
     try {
-      const { blob } = await fetchShippingLabelBlob();
+      const { blob } = await fetchShippingLabelBlob(labelSource);
       objectUrl = URL.createObjectURL(blob);
       window.open(objectUrl, "_blank", "noopener,noreferrer");
       const pname =
-        String(order?.shippingProvider || order?.shipmentInfo?.provider || "")
-          .toLowerCase() === "shipmozo"
-          ? "Shipmozo"
-          : "Shiprocket";
+        labelSource === "custom"
+          ? "Custom branded"
+          : String(order?.shippingProvider || order?.shipmentInfo?.provider || "")
+                .toLowerCase() === "shipmozo"
+            ? "Shipmozo"
+            : "Shiprocket";
       setActionMsg({ type: "ok", text: `Opening ${pname} shipping label.`, surface: "label" });
       await refreshOrder();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 180000);
@@ -693,10 +764,12 @@ export default function AdminOrderDetailView({
 
   const downloadShippingLabelFile = useCallback(async () => {
     if (!orderId) return;
+    const labelSource = await chooseLabelSource();
+    if (!labelSource) return;
     setActionMsg(null);
     setLabelDownloadBusy(true);
     try {
-      const { blob, filename } = await fetchShippingLabelBlob();
+      const { blob, filename } = await fetchShippingLabelBlob(labelSource);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -773,8 +846,12 @@ export default function AdminOrderDetailView({
 
   const ship = order?.shipmentInfo || {};
   const ops = order?.shipmentOps || {};
-  const caps = ops.actionCapabilities || {};
+  const capsRaw = ops.actionCapabilities || {};
+  const caps = packingViewer ? filterCapsForPackingViewer(capsRaw) : capsRaw;
   const blockReasons = ops.blockReasons || {};
+  /** Packing viewer: label download only (no Ship now / schedule / cancel). */
+  const canPackingViewerDownloadLabel =
+    packingViewer && !fulfillmentActionsBlocked && Boolean(caps.downloadLabel);
   const riskFlags = ops.riskFlags || {};
   const externalLinks = ops.externalLinks || {};
   const hasCarrierAwb = Boolean(ship.awbCode || ship.trackingNumber);
@@ -853,6 +930,32 @@ export default function AdminOrderDetailView({
       });
     }
   }, [cancelShipment, orderId, refreshOrder, providerDisplayName]);
+
+  const runSelfPickup = useCallback(async () => {
+    if (
+      !window.confirm(
+        "Mark as Self pickup?\n\nUse only if the customer collected this order from your warehouse.\n\nIf a courier booking exists, it will be cancelled via API first. Order will move to Delivered (Self pickup)."
+      )
+    ) {
+      return;
+    }
+    setActionMsg(null);
+    try {
+      const r = await selfPickup({ orderId }).unwrap();
+      setActionMsg({
+        type: "ok",
+        surface: "ops",
+        text: r?.message || "Marked as self pickup.",
+      });
+      await refreshOrder();
+    } catch (e) {
+      setActionMsg({
+        type: "err",
+        surface: "ops",
+        text: fulfillmentActionErrorText(e, "Self pickup failed."),
+      });
+    }
+  }, [selfPickup, orderId, refreshOrder]);
 
   useEffect(() => {
     if (!orderId || !hasCarrierAwb || !ship.shiprocketOrderId) return;
@@ -1120,12 +1223,33 @@ export default function AdminOrderDetailView({
           </div>
           <div className="flex flex-wrap gap-2 items-center lg:justify-end">
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border ${statusBadgeClass(order.orderStatus, order.shipmentInfo?.providerStatus)}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border ${
+                String(order.fulfillmentMode || "").toLowerCase() === "self_pickup"
+                  ? "bg-teal-50 text-teal-800 border-teal-200"
+                  : statusBadgeClass(order.orderStatus, order.shipmentInfo?.providerStatus)
+              }`}
               title="Order status"
             >
               <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wide">Status</span>
-              {labelOrderStatus(order.orderStatus, order.shipmentInfo?.providerStatus)}
+              {labelOrderStatus(
+                order.orderStatus,
+                order.shipmentInfo?.providerStatus,
+                order.fulfillmentMode
+              )}
             </span>
+            {caps.selfPickup && !packingViewer ? (
+              <button
+                type="button"
+                disabled={fulfillmentBusy}
+                title={blockReasons.selfPickup || "Customer collected from warehouse"}
+                onClick={() => {
+                  void runSelfPickup();
+                }}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-300 text-teal-800 bg-teal-50 hover:bg-teal-100 disabled:opacity-50"
+              >
+                {selfPickupState.isLoading ? "Saving…" : "Self pickup"}
+              </button>
+            ) : null}
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border ${paymentBadgeClass(order.paymentStatus)}`}
               title="Payment status"
@@ -1133,7 +1257,7 @@ export default function AdminOrderDetailView({
               <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wide">Pay</span>
               {labelPaymentStatus(order.paymentStatus)}
             </span>
-            {isPendingOrder ? (
+            {isPendingOrder && !packingViewer ? (
               <>
                 <button
                   type="button"
@@ -1201,7 +1325,7 @@ export default function AdminOrderDetailView({
                 </button>
               </>
             ) : null}
-            {showInvoiceAndLogistics ? (
+            {showInvoiceAndLogistics && !packingViewer ? (
               <button
                 type="button"
                 onClick={printTaxInvoice}
@@ -1276,7 +1400,7 @@ export default function AdminOrderDetailView({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
           {/* Left — items, logistics (not full page), tracking */}
           <div className="lg:col-span-2 space-y-4">
-            {isPendingOrder ? (
+            {isPendingOrder && !packingViewer ? (
               <AdminPendingOrderEditPanel
                 order={order}
                 orderId={orderId}
@@ -1430,11 +1554,19 @@ export default function AdminOrderDetailView({
                     <div className="flex justify-between text-slate-600">
                       <span>Delivery</span>
                       <span>
-                        {Number(order.deliveryCharges) === 0 ? (
-                          <span className="text-blue-600 font-semibold">FREE</span>
-                        ) : (
-                          formatInr(order.deliveryCharges)
-                        )}
+                        {(() => {
+                          const held =
+                            order?.paymentInfo?.oosShippingSettlement?.heldDeliveryCharges;
+                          const delivery =
+                            held != null && Number.isFinite(Number(held))
+                              ? Number(held)
+                              : Number(order.deliveryCharges) || 0;
+                          return delivery === 0 ? (
+                            <span className="text-blue-600 font-semibold">FREE</span>
+                          ) : (
+                            formatInr(delivery)
+                          );
+                        })()}
                       </span>
                     </div>
                     {Number(order.discount) > 0 && (
@@ -1447,6 +1579,27 @@ export default function AdminOrderDetailView({
                       <span>Grand total</span>
                       <span>{formatInr(order.totalAmount)}</span>
                     </div>
+                    {(() => {
+                      const compare = resolveAdminShippingCompare(order);
+                      if (!compare) return null;
+                      const providerShort = isShipmozoProvider ? "Shipmozo" : "SR";
+                      return (
+                        <div className="pt-1.5 space-y-1 text-[11px] text-slate-500" data-admin-only="shipping-compare">
+                          <div className="flex justify-between gap-3">
+                            <span>Checkout shipping</span>
+                            <span className="tabular-nums text-slate-600">
+                              {formatInr(compare.customerCheckoutInr)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-3">
+                            <span>{providerShort} freight</span>
+                            <span className="tabular-nums text-slate-600">
+                              {formatInr(compare.courierFreightInr)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
             )}
@@ -1569,6 +1722,70 @@ export default function AdminOrderDetailView({
                   <p className="mt-2 text-[11px] text-amber-800">Shiprocket status: {ship.providerStatus}</p>
                 ) : null}
                 <div className="flex flex-wrap gap-2 mt-3">
+                  {caps.reassignCourier ? (
+                    <button
+                      type="button"
+                      disabled={fulfillmentBusy}
+                      title={blockReasons.reassignCourier}
+                      onClick={async () => {
+                        setActionMsg(null);
+                        try {
+                          let suggested = null;
+                          try {
+                            await reassignCourier({ orderId }).unwrap();
+                          } catch (probeErr) {
+                            if (probeErr?.data?.code !== "REASSIGN_COURIER_CONFIRM") {
+                              throw probeErr;
+                            }
+                            suggested = probeErr?.data?.suggestedCourier || null;
+                            const quotedFreight = probeErr?.data?.quotedFreightInr;
+                            const current = probeErr?.data?.currentCourier;
+                            const gapLine =
+                              suggested?.exceedsQuotedFreight &&
+                              suggested?.freightGapInr != null &&
+                              Number(suggested.freightGapInr) > 0
+                                ? `\nCustomer paid ₹${quotedFreight ?? "—"} shipping; suggested is ₹${suggested.totalCharges ?? "—"} (gap ₹${suggested.freightGapInr} is merchant-side only).`
+                                : suggested && quotedFreight != null
+                                  ? `\nCustomer paid ₹${quotedFreight} shipping; suggested ₹${suggested.totalCharges ?? "—"}.`
+                                  : "";
+                            const confirmMsg = suggested
+                              ? `Reassign from "${current?.courierName || current?.courierId || ship.courier || "current courier"}" to suggested "${suggested.courierName || suggested.courierId}" (₹${suggested.totalCharges ?? "—"})?${gapLine}\n\nCustomer order total will NOT change.\nCancel to use Shiprocket panel instead.`
+                              : `${probeErr?.data?.message || "Confirm courier reassign on Shiprocket?"}\n\nCustomer order total will NOT change.`;
+                            if (!window.confirm(confirmMsg)) {
+                              return;
+                            }
+                            const r = await reassignCourier({
+                              orderId,
+                              confirmSuggested: true,
+                              ...(suggested?.courierId != null ? { courierId: suggested.courierId } : {}),
+                            }).unwrap();
+                            setActionMsg({
+                              type: "ok",
+                              surface: "ops",
+                              text: r?.message || "Courier reassigned on Shiprocket.",
+                            });
+                            await refreshOrder();
+                            return;
+                          }
+                          setActionMsg({
+                            type: "ok",
+                            surface: "ops",
+                            text: "Courier reassigned on Shiprocket.",
+                          });
+                          await refreshOrder();
+                        } catch (e) {
+                          setActionMsg({
+                            type: "err",
+                            surface: "ops",
+                            text: fulfillmentActionErrorText(e, "Courier reassign failed."),
+                          });
+                        }
+                      }}
+                      className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-900 text-white hover:bg-amber-950 disabled:opacity-50"
+                    >
+                      {reassignCourierState.isLoading ? "Working…" : "Reassign courier"}
+                    </button>
+                  ) : null}
                   {caps.retryPickup ? (
                     <button
                       type="button"
@@ -1592,7 +1809,7 @@ export default function AdminOrderDetailView({
                           });
                         }
                       }}
-                      className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-900 text-white hover:bg-amber-950 disabled:opacity-50"
+                      className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-400 bg-white hover:bg-amber-100/60 disabled:opacity-50"
                     >
                       {retryPickupState.isLoading ? "Working…" : "Retry pickup"}
                     </button>
@@ -2272,6 +2489,8 @@ export default function AdminOrderDetailView({
               ship={ship}
               ops={ops}
               orderStatus={order.orderStatus}
+              fulfillmentMode={order.fulfillmentMode}
+              selfPickup={order.selfPickup || null}
               carrierStatusDisplay={carrierStatusDisplay || (isPendingOrder ? "Awaiting approval" : null)}
               carrierStatusSecondary={carrierStatusSecondary}
               lastSyncedAt={lastSyncedAt}
@@ -2283,7 +2502,11 @@ export default function AdminOrderDetailView({
               providerKey={shippingProviderKey}
               trackingUrl={tracking?.trackingUrl || ship?.trackingUrl || null}
               formatDateTime={formatDateHeader}
-              onRefreshTracking={onRefreshTracking}
+              onRefreshTracking={
+                String(order.fulfillmentMode || "").toLowerCase() === "self_pickup"
+                  ? undefined
+                  : onRefreshTracking
+              }
             />
           </div>
 
@@ -2292,7 +2515,7 @@ export default function AdminOrderDetailView({
             <AdminPendingAddressPanel
               order={order}
               orderId={orderId}
-              disabled={fulfillmentBusy}
+              disabled={fulfillmentBusy || packingViewer}
               onApplied={async () => {
                 setActionMsg({ type: "ok", text: "Delivery address updated on this order." });
                 await refreshOrder();

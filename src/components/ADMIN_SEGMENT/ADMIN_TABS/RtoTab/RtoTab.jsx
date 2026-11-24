@@ -150,20 +150,20 @@ function useFloatingPanelStyle(anchorRef, open, widthPx = 176) {
   return style;
 }
 
-function isNoRefundPayment(row) {
-  const k = String(row?.paymentType?.key || "").toLowerCase();
-  return k === "partial_paid" || k === "cod";
+function isCodPayment(row) {
+  return String(row?.paymentType?.key || "").toLowerCase() === "cod";
 }
 
 /**
  * Amount / charges breakdown for RTO rows.
- * - Full-paid refundable: full refund math (net refund).
- * - Partial / COD: info-only (order value, paid/COD due, reverse shipping) — no refund CTA.
+ * - Full / partial online: net refund math when eligible (capped at amount paid).
+ * - COD: info-only (no Razorpay).
  */
 function buildRefundBreakdown(row) {
   if (!row) return null;
 
-  const infoOnly = isNoRefundPayment(row);
+  const paymentKey = String(row?.paymentType?.key || "").toLowerCase();
+  const infoOnly = paymentKey === "cod";
   const calc = row.refundCalculation || {};
   const saved = row.rtoDeductions || {};
   const useSaved = !infoOnly && saved.platformFee != null && row.rtoRefundAmount != null;
@@ -210,11 +210,13 @@ function buildRefundBreakdown(row) {
   const paidInr = Number(row.amountPaidInr) || 0;
   const codDueInr =
     Number(row.codDueInr) ||
-    (infoOnly ? Math.max(0, round2(orderTotal - paidInr)) : 0);
+    (paymentKey === "partial_paid" || infoOnly
+      ? Math.max(0, round2(orderTotal - paidInr))
+      : 0);
 
   return {
     infoOnly,
-    paymentKey: String(row.paymentType?.key || "").toLowerCase(),
+    paymentKey,
     cartValue,
     orderTotal,
     forwardShipping,
@@ -354,7 +356,12 @@ function RefundBreakdownPanel({ breakdown, variant = "compact" }) {
       )}
       {infoOnly && (
         <p className="text-[10px] text-amber-800 pt-1 font-semibold">
-          No Razorpay refund on {breakdown.paymentKey === "cod" ? "COD" : "partial paid"} — close case when done.
+          No Razorpay refund on COD — close case when done.
+        </p>
+      )}
+      {!infoOnly && breakdown.paymentKey === "partial_paid" && breakdown.paidInr > 0 && (
+        <p className="text-[10px] text-slate-500 pt-1">
+          Net refund capped at online paid {fmtInrDetail(breakdown.paidInr)}.
         </p>
       )}
     </div>
@@ -394,15 +401,20 @@ function AmountCell({ row, breakdown: breakdownProp, expanded, onToggle }) {
           Paid {fmtInr(paid)} · COD due {fmtInr(codDue || Math.max(0, Number(row.amountInr) - paid))}
         </div>
       )}
-      {isNoRefundPayment(row) && (
+      {isCodPayment(row) && !row.canRefund && !row.canFullAmountRefund && (
         <div className="text-[10px] text-slate-500 mt-0.5">No refund — close case when done</div>
+      )}
+      {row.canFullAmountRefund && (
+        <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">
+          Full refund: {fmtInrDetail(Number(row.fullAmountRefundInr) || Number(row.amountPaidInr) || 0)}
+        </div>
       )}
       {rtoShip > 0 && (
         <div className="text-[10px] text-slate-700 font-semibold mt-0.5">
           RTO ship: {fmtInrDetail(rtoShip)}
         </div>
       )}
-      {canShowBreakdown && !infoOnly && breakdown.eligible && breakdown.netRefund > 0 && (
+      {canShowBreakdown && !infoOnly && (breakdown.eligible || row.canRefund) && breakdown.netRefund > 0 && (
         <div className="text-[10px] text-emerald-700 font-semibold mt-1">
           {breakdown.processed ? "Refunded" : "Net refund"}: {fmtInrDetail(breakdown.netRefund)}
         </div>
@@ -425,7 +437,7 @@ function AmountCell({ row, breakdown: breakdownProp, expanded, onToggle }) {
           {expanded && <RefundBreakdownPanel breakdown={breakdown} variant="compact" />}
         </>
       )}
-      {!isNoRefundPayment(row) && row.refundBlockedReason && !row.canRefund && (
+      {row.refundBlockedReason && !row.canRefund && !row.canFullAmountRefund && (
         <div className="text-[10px] text-amber-800 font-semibold mt-1 max-w-[220px] leading-tight">
           {row.refundBlockedReason}
         </div>
@@ -437,10 +449,18 @@ function AmountCell({ row, breakdown: breakdownProp, expanded, onToggle }) {
 function buildRowActionItems(row) {
   const items = [];
 
+  if (row.canFullAmountRefund) {
+    items.push({
+      key: "refund_full_amount",
+      label: "Full refund",
+      tone: "primary",
+    });
+  }
+
   if (row.canRefund) {
     items.push({
       key: "refund",
-      label: row.rtoStatus === "refund_failed" ? "Retry refund" : "Refund",
+      label: row.rtoStatus === "refund_failed" ? "Retry net refund" : "Net refund",
       tone: "primary",
     });
   }
@@ -583,7 +603,7 @@ function RtoActionModal({ modal, note, onNoteChange, onClose, onConfirm, loading
   if (!modal) return null;
 
   const row = modal.row;
-  const isPartial = row && isNoRefundPayment(row);
+  const isPartial = row && String(row?.paymentType?.key || "").toLowerCase() === "partial_paid";
   const shipReason = row?.shiprocketReason || row?.rtoReason || "—";
   const breakdown = row ? buildRefundBreakdown(row) : null;
   const netRefund = breakdown?.netRefund ?? row?.refundCalculation?.netRefund;
@@ -594,10 +614,20 @@ function RtoActionModal({ modal, note, onNoteChange, onClose, onConfirm, loading
   let confirmClass = BTN_DENY;
 
   if (modal.type === "refund") {
-    title = "Process Razorpay refund";
+    title = "Process net refund";
     description =
-      "This will initiate a real Razorpay refund to the customer. Use only when delivery/logistics was at fault — not for customer refusal.";
-    confirmLabel = loading ? "Processing…" : `Refund ${netRefund > 0 ? fmtInrDetail(netRefund) : ""}`.trim();
+      "This initiates a Razorpay net refund (order value minus forward shipping, RTO shipping, and platform fee), capped at the amount paid online. Choosing this closes the RTO case — Full refund will no longer be available.";
+    confirmLabel = loading ? "Processing…" : `Net refund ${netRefund > 0 ? fmtInrDetail(netRefund) : ""}`.trim();
+    confirmClass = BTN_REFUND;
+  } else if (modal.type === "refund_full_amount") {
+    const paid =
+      Number(row?.fullAmountRefundInr) > 0
+        ? Number(row.fullAmountRefundInr)
+        : Number(row?.amountPaidInr) || 0;
+    title = "Process full refund";
+    description =
+      "This refunds the full amount the customer paid online — no forward shipping, RTO shipping, or platform fee deductions. Choosing this closes the RTO case — Net refund will no longer be available.";
+    confirmLabel = loading ? "Processing…" : `Full refund ${paid > 0 ? fmtInrDetail(paid) : ""}`.trim();
     confirmClass = BTN_REFUND;
   } else if (modal.type === "close") {
     title = "Close RTO case";
@@ -656,7 +686,25 @@ function RtoActionModal({ modal, note, onNoteChange, onClose, onConfirm, loading
         {modal.type === "refund" && breakdown && !breakdown.infoOnly && (
           <RefundBreakdownPanel breakdown={breakdown} variant="modal" />
         )}
-        {modal.type === "close" && breakdown?.infoOnly && (
+        {modal.type === "refund_full_amount" && row && (
+          <div className="rounded-lg border border-emerald-100 bg-emerald-50/60 p-3 text-xs space-y-1.5">
+            <p className="font-semibold text-emerald-900">Full refund (no deductions)</p>
+            <p>
+              <span className="text-slate-500">Amount paid online:</span>{" "}
+              <span className="font-semibold text-slate-900">
+                {fmtInrDetail(
+                  Number(row.fullAmountRefundInr) > 0
+                    ? Number(row.fullAmountRefundInr)
+                    : Number(row.amountPaidInr) || 0
+                )}
+              </span>
+            </p>
+            <p className="text-slate-600 leading-relaxed">
+              Forward shipping, RTO shipping, and platform fee will not be deducted. Case locks after confirm.
+            </p>
+          </div>
+        )}
+        {modal.type === "close" && breakdown && (
           <RefundBreakdownPanel breakdown={breakdown} variant="modal" />
         )}
         {(modal.type === "reject" || modal.type === "close" || modal.type === "bulk-reject") && (
@@ -831,6 +879,13 @@ export default function RtoTab() {
     setModal({ type: "refund", row });
   };
 
+  const openFullAmountRefundModal = (row) => {
+    setActionErr(null);
+    setActionMsg(null);
+    setModalNote("");
+    setModal({ type: "refund_full_amount", row });
+  };
+
   const openRejectModal = (row) => {
     setActionErr(null);
     setActionMsg(null);
@@ -846,15 +901,19 @@ export default function RtoTab() {
     setActionErr(null);
     setActionMsg(null);
     setModalNote(
-      isNoRefundPayment(row)
-        ? "Partial payment / COD — case closed, no Razorpay refund"
-        : "Case closed after admin review"
+      isCodPayment(row)
+        ? "COD — case closed, no Razorpay refund"
+        : "Case closed after admin review (no Razorpay refund)"
     );
     setModal({ type: "close", row });
   };
 
   const handleRowAction = useCallback(
     (actionKey, row) => {
+      if (actionKey === "refund_full_amount") {
+        openFullAmountRefundModal(row);
+        return;
+      }
       if (actionKey === "refund") {
         openRefundModal(row);
         return;
@@ -884,6 +943,12 @@ export default function RtoTab() {
       if (modal.type === "refund") {
         const res = await refundOrder({ orderId: modal.row.orderId }).unwrap();
         setActionMsg(res.message || "Refund initiated");
+      } else if (modal.type === "refund_full_amount") {
+        const res = await refundOrder({
+          orderId: modal.row.orderId,
+          refundMode: "full_paid_amount",
+        }).unwrap();
+        setActionMsg(res.message || "Full amount refund initiated");
       } else if (modal.type === "reject" || modal.type === "close") {
         const res = await rejectOrder({
           orderId: modal.row.orderId,
@@ -1251,7 +1316,16 @@ export default function RtoTab() {
                             {row.adminActionRequired && (
                               <div className="text-[10px] text-red-600 font-semibold mt-1">Refund action due</div>
                             )}
-                            {!row.warehouseDelivered && row.paymentType?.key === "full_paid" && (
+                            {row.refundEligibleBadge && (
+                              <div className="mt-1">
+                                <span className="inline-flex px-1.5 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-emerald-800 text-[9px] font-bold uppercase tracking-wide">
+                                  Refund eligible
+                                </span>
+                              </div>
+                            )}
+                            {!row.warehouseDelivered &&
+                              (row.paymentType?.key === "full_paid" ||
+                                row.paymentType?.key === "partial_paid") && (
                               <div className="text-[10px] text-slate-500 mt-1">Awaiting warehouse</div>
                             )}
                           </td>

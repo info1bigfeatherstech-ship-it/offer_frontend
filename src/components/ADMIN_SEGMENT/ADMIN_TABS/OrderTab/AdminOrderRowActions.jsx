@@ -8,11 +8,15 @@ import {
   useAdminFulfillmentEnsureShipmentMutation,
   useAdminFulfillmentManifestMutation,
   useAdminFulfillmentRetryPickupMutation,
+  useAdminFulfillmentReassignCourierMutation,
   useAdminFulfillmentSchedulePickupMutation,
+  useAdminFulfillmentSelfPickupMutation,
   useAdminFulfillmentSyncShiprocketMutation,
   useGetAdminPickupCalendarQuery,
 } from "../../ADMIN_REDUX_MANAGEMENT/order_management/adminOrdersApi";
 import axiosInstance from "../../../../SERVICES/axiosInstance";
+import { filterCapsForPackingViewer } from "../../roles";
+import { chooseLabelSource } from "./chooseLabelSource";
 
 const ACTION_LABELS = {
   accept: "Accept",
@@ -26,7 +30,9 @@ const ACTION_LABELS = {
   syncShiprocket: "Refresh Shiprocket",
   refreshTracking: "Refresh tracking",
   retryPickup: "Retry pickup",
+  reassignCourier: "Reassign courier",
   cancelShipment: "Cancel on Shiprocket",
+  selfPickup: "Self pickup",
   openShiprocketSupport: "Open Shiprocket support",
   openShiprocket: "Open on Shiprocket",
   track: "Track",
@@ -239,12 +245,22 @@ async function executeAction(key, ctx) {
         `manifest-${id}.pdf`
       );
       return;
-    case "downloadLabel":
+    case "downloadLabel": {
+      const labelSource = await chooseLabelSource();
+      if (!labelSource) return;
+      const safeId = String(id).replace(/[^\w.-]+/g, "_").slice(0, 80);
+      const defaultName =
+        labelSource === "custom"
+          ? `Shipping-label-${safeId}.pdf`
+          : ctx.shippingProvider === "shipmozo"
+            ? `Shipmozo-label-${safeId}.pdf`
+            : `Shiprocket-label-${safeId}.pdf`;
       await downloadBlobFromGet(
-        `/orders/admin/items/${encodeURIComponent(String(id))}/fulfillment/shipping-label-file`,
-        ctx.shippingProvider === "shipmozo" ? `Shipmozo-label-${id}.pdf` : `Shiprocket-label-${id}.pdf`
+        `/orders/admin/items/${encodeURIComponent(String(id))}/fulfillment/shipping-label-file?labelSource=${encodeURIComponent(labelSource)}`,
+        defaultName
       );
       return;
+    }
     case "downloadTaxInvoice": {
       const res = await axiosInstance.get(
         `/orders/admin/items/${encodeURIComponent(String(id))}/invoice-html`,
@@ -262,6 +278,38 @@ async function executeAction(key, ctx) {
     case "refreshTracking":
       await axiosInstance.get(`/orders/items/${encodeURIComponent(String(id))}/track`);
       return;
+    case "reassignCourier": {
+      try {
+        await ctx.reassignCourier({ orderId: id }).unwrap();
+      } catch (probeErr) {
+        if (probeErr?.data?.code !== "REASSIGN_COURIER_CONFIRM") {
+          throw probeErr;
+        }
+        const suggested = probeErr?.data?.suggestedCourier || null;
+        const quotedFreight = probeErr?.data?.quotedFreightInr;
+        const current = probeErr?.data?.currentCourier;
+        const gapLine =
+          suggested?.exceedsQuotedFreight &&
+          suggested?.freightGapInr != null &&
+          Number(suggested.freightGapInr) > 0
+            ? `\nCustomer paid ₹${quotedFreight ?? "—"} shipping; suggested is ₹${suggested.totalCharges ?? "—"} (gap ₹${suggested.freightGapInr} is merchant-side only).`
+            : suggested && quotedFreight != null
+              ? `\nCustomer paid ₹${quotedFreight} shipping; suggested ₹${suggested.totalCharges ?? "—"}.`
+              : "";
+        const confirmMsg = suggested
+          ? `Reassign from "${current?.courierName || current?.courierId || "current courier"}" to suggested "${suggested.courierName || suggested.courierId}" (₹${suggested.totalCharges ?? "—"})?${gapLine}\n\nCustomer order total will NOT change.\nCancel to use Shiprocket panel instead.`
+          : `${probeErr?.data?.message || "Confirm courier reassign on Shiprocket?"}\n\nCustomer order total will NOT change.`;
+        if (!window.confirm(confirmMsg)) {
+          throw new Error("Cancelled");
+        }
+        await ctx.reassignCourier({
+          orderId: id,
+          confirmSuggested: true,
+          ...(suggested?.courierId != null ? { courierId: suggested.courierId } : {}),
+        }).unwrap();
+      }
+      return;
+    }
     case "retryPickup":
       await ctx.retryPickup(id).unwrap();
       return;
@@ -274,6 +322,16 @@ async function executeAction(key, ctx) {
         throw new Error("Cancelled");
       }
       await ctx.cancelShipment(id).unwrap();
+      return;
+    case "selfPickup":
+      if (
+        !window.confirm(
+          "Mark as Self pickup?\n\nUse this only if the customer collected the order from your warehouse.\n\nIf a courier booking exists on Shiprocket/Shipmozo, it will be cancelled via API first. The order will move to Delivered (Self pickup)."
+        )
+      ) {
+        throw new Error("Cancelled");
+      }
+      await ctx.selfPickup({ orderId: id }).unwrap();
       return;
     case "openShiprocketSupport":
     case "openShiprocket": {
@@ -290,13 +348,24 @@ async function executeAction(key, ctx) {
 /**
  * Per-row fulfillment actions (list view) — driven by backend shipment ops capabilities.
  */
-export default function AdminOrderRowActions({ order, onOpenDetail, onFeedback }) {
+export default function AdminOrderRowActions({ order, onOpenDetail, onFeedback, packingViewer = false }) {
   const orderId = order?.orderId;
-  const caps = order?.actionCapabilities || {};
+  const capsRaw = order?.actionCapabilities || {};
+  const caps = packingViewer ? filterCapsForPackingViewer(capsRaw) : capsRaw;
   const blockReasons = order?.blockReasons || {};
   const externalLinks = order?.externalLinks || {};
-  const primaryKey = order?.primaryAction || "openDetail";
-  const primaryLabel = order?.primaryActionLabel || ACTION_LABELS[primaryKey] || "Open";
+  const primaryKeyRaw = order?.primaryAction || "openDetail";
+  const primaryKey = packingViewer
+    ? caps.downloadLabel
+      ? "downloadLabel"
+      : "openDetail"
+    : primaryKeyRaw;
+  const primaryLabel =
+    packingViewer && primaryKey === "downloadLabel"
+      ? "Download label"
+      : packingViewer
+        ? "Open order"
+        : order?.primaryActionLabel || ACTION_LABELS[primaryKey] || "Open";
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -340,7 +409,9 @@ export default function AdminOrderRowActions({ order, onOpenDetail, onFeedback }
   const [generateManifestMut] = useAdminFulfillmentManifestMutation();
   const [syncShiprocketMut] = useAdminFulfillmentSyncShiprocketMutation();
   const [retryPickupMut] = useAdminFulfillmentRetryPickupMutation();
+  const [reassignCourierMut] = useAdminFulfillmentReassignCourierMutation();
   const [cancelShipmentMut] = useAdminFulfillmentCancelShipmentMutation();
+  const [selfPickupMut] = useAdminFulfillmentSelfPickupMutation();
 
   const { data: pickupCalendarRes } = useGetAdminPickupCalendarQuery(
     { daysAhead: 45 },
@@ -376,7 +447,9 @@ export default function AdminOrderRowActions({ order, onOpenDetail, onFeedback }
       generateManifest: generateManifestMut,
       syncShiprocket: syncShiprocketMut,
       retryPickup: retryPickupMut,
+      reassignCourier: reassignCourierMut,
       cancelShipment: cancelShipmentMut,
+      selfPickup: selfPickupMut,
       externalLinks,
       pickupDate,
       onOpenDetail,
@@ -392,7 +465,9 @@ export default function AdminOrderRowActions({ order, onOpenDetail, onFeedback }
       generateManifestMut,
       syncShiprocketMut,
       retryPickupMut,
+      reassignCourierMut,
       cancelShipmentMut,
+      selfPickupMut,
       externalLinks,
       pickupDate,
       onOpenDetail,
@@ -422,6 +497,7 @@ export default function AdminOrderRowActions({ order, onOpenDetail, onFeedback }
       "accept",
       "reject",
       "shipNow",
+      "reassignCourier",
       "retryPickup",
       "schedulePickup",
       "generateManifest",
@@ -433,6 +509,7 @@ export default function AdminOrderRowActions({ order, onOpenDetail, onFeedback }
       "openShiprocketSupport",
       "openShiprocket",
       "cancelShipment",
+      "selfPickup",
       "track",
       "openDetail",
     ];

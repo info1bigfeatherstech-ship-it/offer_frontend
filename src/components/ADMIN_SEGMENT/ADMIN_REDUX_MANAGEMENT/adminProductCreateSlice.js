@@ -118,7 +118,13 @@ export const createProduct = createAsyncThunk(
       if (productData.description) fd.append("description", productData.description);
       if (productData.category) fd.append("category", productData.category);
       if (productData.brand) fd.append("brand", productData.brand);
-      if (productData.status) fd.append("status", productData.status);
+      // Single listing defaults to active when omitted (draft only if explicitly set).
+      fd.append(
+        "status",
+        ["draft", "active", "archived"].includes(String(productData.status || "").toLowerCase())
+          ? String(productData.status).toLowerCase()
+          : "active"
+      );
       if (productData.isFeatured !== undefined) fd.append("isFeatured", String(productData.isFeatured));
       if (productData.hsnCode) fd.append("hsnCode", productData.hsnCode);
       if (productData.taxRate !== undefined && productData.taxRate !== "") fd.append("gstRate", String(productData.taxRate));
@@ -149,10 +155,16 @@ export const createProduct = createAsyncThunk(
           sale: productData.price?.sale
         };
         if (productData.wholesale) {
-          priceData.wholesaleBase = productData.wholesaleBase;
-          priceData.wholesaleSale = productData.wholesaleSale;
+          priceData.wholesaleBase = productData.price?.wholesaleBase ?? productData.wholesaleBase;
+          priceData.wholesaleSale = productData.price?.wholesaleSale ?? productData.wholesaleSale;
         }
         primaryPrice = buildPriceObj(priceData, "Main variant base price");
+        if (productData.wholesale) {
+          const wb = toNum(primaryPrice.wholesaleBase);
+          if (wb == null || wb <= 0) {
+            throw new Error("Main variant wholesale base price is required and must be greater than 0");
+          }
+        }
       } catch (priceErr) {
         return rejectWithValue(priceErr.message);
       }
@@ -168,15 +180,21 @@ export const createProduct = createAsyncThunk(
             sale: v.price?.sale
           };
           if (v.wholesale) {
-            variantPriceData.wholesaleBase = v.wholesaleBase;
-            variantPriceData.wholesaleSale = v.wholesaleSale;
+            variantPriceData.wholesaleBase = v.price?.wholesaleBase ?? v.wholesaleBase;
+            variantPriceData.wholesaleSale = v.price?.wholesaleSale ?? v.wholesaleSale;
           }
           vPrice = buildPriceObj(variantPriceData, `Variant ${i + 1} base price`);
+          if (v.wholesale) {
+            const wb = toNum(vPrice.wholesaleBase);
+            if (wb == null || wb <= 0) {
+              throw new Error(`Variant ${i + 1} wholesale base price is required and must be greater than 0`);
+            }
+          }
         } catch (priceErr) {
           return rejectWithValue(priceErr.message);
         }
 
-        const wholesaleEligible = v.wholesale && (v.wholesaleBase > 0);
+        const wholesaleEligible = v.wholesale && (Number(v.price?.wholesaleBase ?? v.wholesaleBase) > 0);
         const wholesaleVisibility = wholesaleEligible ? "active" : "draft";
 
         let normalizedVariantProductCode;
@@ -207,7 +225,8 @@ export const createProduct = createAsyncThunk(
         });
       }
 
-      const primaryWholesaleEligible = productData.wholesale && (productData.wholesaleBase > 0);
+      const primaryWholesaleEligible =
+        productData.wholesale && Number(productData.price?.wholesaleBase ?? productData.wholesaleBase) > 0;
       const primaryWholesaleVisibility = primaryWholesaleEligible ? "active" : "draft";
 
       let normalizedMainProductCode;

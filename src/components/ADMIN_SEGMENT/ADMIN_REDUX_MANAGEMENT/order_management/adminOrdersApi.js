@@ -1,19 +1,29 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import axiosInstance, { AUTH_CONTEXT_ADMIN } from '../../../../SERVICES/axiosInstance';
+import { getAdminOrderStorefront } from '../../../../utils/adminOrderStorefront';
 
 /**
  * Axios adapter for RTK Query — matches userAnalyticsApi pattern; never use raw axios in components.
+ * Storefront header comes from AdminOrderStorefrontProvider (module override + interceptor).
+ *
+ * Do NOT put getAdminOrderStorefront() into serializeQueryArgs — that external mutable
+ * value desyncs the cache key from the in-flight request and leaves OrderTab stuck on
+ * "Loading orders…" even when /admin/orders returns 200.
  */
 const axiosBaseQuery =
   ({ baseUrl } = { baseUrl: '' }) =>
   async ({ url, method, data, params, headers, responseType }) => {
     try {
+      const storefront = getAdminOrderStorefront();
       const result = await axiosInstance({
         url: baseUrl + url,
         method,
         data,
         params,
-        headers: { ...headers },
+        headers: {
+          ...headers,
+          'x-storefront': storefront,
+        },
         authContext: AUTH_CONTEXT_ADMIN,
         ...(responseType ? { responseType } : {}),
       });
@@ -49,8 +59,10 @@ export const adminOrdersApi = createApi({
   keepUnusedDataFor: 30,
   endpoints: (builder) => ({
     /**
-     * Dashboard cards + tab counts (always all-time — ignore table filters).
-     * GET /api/admin/orders/summary?rangePreset=all
+     * Dashboard cards + tab counts.
+     * Pass rangePreset / from+to from selectAdminOrdersSummaryQueryArgs so cards
+     * match the Orders date filter. Storefront scoped via admin axios header.
+     * GET /api/admin/orders/summary
      */
     getAdminOrdersSummary: builder.query({
       query: (arg = {}) => {
@@ -225,6 +237,30 @@ export const adminOrdersApi = createApi({
       ],
     }),
 
+    adminReturnReversePickupSync: builder.mutation({
+      query: ({ orderId }) => ({
+        url: `/orders/admin/returns/requests/${encodeURIComponent(String(orderId))}/reverse-pickup/sync`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, arg) => [
+        { type: 'AdminOrderTracking', id: 'RETURNS_LIST' },
+        { type: 'AdminOrderTracking', id: `RETURN_${arg.orderId}` },
+        { type: 'AdminOrdersList', id: arg.orderId },
+      ],
+    }),
+
+    adminReturnReversePickupInitiate: builder.mutation({
+      query: ({ orderId }) => ({
+        url: `/orders/admin/returns/requests/${encodeURIComponent(String(orderId))}/reverse-pickup/initiate`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, arg) => [
+        { type: 'AdminOrderTracking', id: 'RETURNS_LIST' },
+        { type: 'AdminOrderTracking', id: `RETURN_${arg.orderId}` },
+        { type: 'AdminOrdersList', id: arg.orderId },
+      ],
+    }),
+
     getAdminReturnChat: builder.query({
       query: (orderId) => ({
         url: `/orders/admin/returns/requests/${encodeURIComponent(String(orderId))}/chat`,
@@ -243,6 +279,12 @@ export const adminOrdersApi = createApi({
                   draft.order.returnInfo.adminLastRead = data.adminLastRead;
                   draft.order.returnInfo.userLastRead = data.userLastRead;
                   draft.order.returnInfo.chat = data.chat;
+                  if (data.chatClosedAt !== undefined) {
+                    draft.order.returnInfo.chatClosedAt = data.chatClosedAt;
+                  }
+                  if (data.isChatActive !== undefined) {
+                    draft.order.returnInfo.isChatActive = data.isChatActive;
+                  }
                 }
               }
             )
@@ -263,6 +305,18 @@ export const adminOrdersApi = createApi({
         { type: 'AdminOrderTracking', id: `RETURN_CHAT_${arg.orderId}` },
         { type: 'AdminOrderTracking', id: `RETURN_${arg.orderId}` },
         { type: 'AdminOrdersList', id: arg.orderId },
+      ],
+    }),
+
+    closeAdminReturnChatSession: builder.mutation({
+      query: (orderId) => ({
+        url: `/orders/admin/returns/requests/${encodeURIComponent(String(orderId))}/chat/close`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, orderId) => [
+        { type: 'AdminOrderTracking', id: `RETURN_CHAT_${orderId}` },
+        { type: 'AdminOrderTracking', id: `RETURN_${orderId}` },
+        { type: 'AdminOrdersList', id: orderId },
       ],
     }),
 
@@ -551,6 +605,32 @@ export const adminOrdersApi = createApi({
       ],
     }),
 
+    /**
+     * Warehouse self-pickup: cancel courier booking if any, mark delivered + fulfillmentMode=self_pickup.
+     * POST /api/orders/admin/items/:orderId/fulfillment/self-pickup
+     */
+    adminFulfillmentSelfPickup: builder.mutation({
+      query: ({ orderId, note } = {}) => ({
+        url: `/orders/admin/items/${encodeURIComponent(String(orderId))}/fulfillment/self-pickup`,
+        method: 'POST',
+        data: note ? { note } : {},
+      }),
+      invalidatesTags: (result, error, arg) => {
+        if (error) return [];
+        const id = arg?.orderId;
+        return [
+          { type: 'AdminOrdersList', id: 'PARTIAL' },
+          { type: 'AdminOrdersSummary', id: 'SUMMARY' },
+          ...(id
+            ? [
+                { type: 'AdminOrdersList', id },
+                { type: 'AdminOrderTracking', id },
+              ]
+            : []),
+        ];
+      },
+    }),
+
     adminFulfillmentRetryPickup: builder.mutation({
       query: (orderId) => ({
         url: `/orders/admin/items/${encodeURIComponent(String(orderId))}/fulfillment/retry-pickup`,
@@ -560,6 +640,25 @@ export const adminOrdersApi = createApi({
         { type: 'AdminOrdersList', id: orderId },
         { type: 'AdminOrderTracking', id: orderId },
       ],
+    }),
+
+    adminFulfillmentReassignCourier: builder.mutation({
+      query: ({ orderId, courierId, confirmSuggested }) => ({
+        url: `/orders/admin/items/${encodeURIComponent(String(orderId))}/fulfillment/reassign-courier`,
+        method: 'POST',
+        // axiosBaseQuery reads `data` (not RTK-fetch `body`) — confirmSuggested/courierId must reach Shiprocket.
+        data: {
+          ...(courierId != null ? { courierId: Number(courierId) } : {}),
+          ...(confirmSuggested ? { confirmSuggested: true } : {}),
+        },
+      }),
+      invalidatesTags: (result, error, arg) => {
+        const id = arg?.orderId;
+        return [
+          { type: 'AdminOrdersList', id },
+          { type: 'AdminOrderTracking', id },
+        ];
+      },
     }),
 
     getAdminRtoOrders: builder.query({
@@ -716,8 +815,11 @@ export const {
   useDecideAdminReturnRequestMutation,
   useInitiateAdminReturnRefundMutation,
   useAdminReturnReversePickupRetryMutation,
+  useAdminReturnReversePickupSyncMutation,
+  useAdminReturnReversePickupInitiateMutation,
   useGetAdminReturnChatQuery,
   useSendAdminReturnChatMessageMutation,
+  useCloseAdminReturnChatSessionMutation,
   useAdminFulfillmentEnsureShipmentMutation,
   useAdminFulfillmentAssignShipMutation,
   useGetAdminPickupCalendarQuery,
@@ -726,7 +828,9 @@ export const {
   useAdminFulfillmentManifestMutation,
   useAdminFulfillmentShippingLabelMutation,
   useAdminFulfillmentCancelShipmentMutation,
+  useAdminFulfillmentSelfPickupMutation,
   useAdminFulfillmentRetryPickupMutation,
+  useAdminFulfillmentReassignCourierMutation,
   useAdminBulkApprovalConfirmMutation,
   useAdminBulkApprovalCancelMutation,
   useAdminPreviewPendingOrderEditMutation,
