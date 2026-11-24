@@ -12,6 +12,7 @@ import {
   Package, ShieldCheck, RotateCcw, Eye,
   Tag,
   Share2,
+  Copy, Check,
 } from "lucide-react";
 import {
   addToWishlist, removeFromWishlist,
@@ -567,8 +568,8 @@ const ProductUI = ({ openAuthModal }) => {
       await navigator.clipboard.writeText(code);
       setCopiedCouponCode(code);
       if (copyResetTimeoutRef.current) clearTimeout(copyResetTimeoutRef.current);
-      copyResetTimeoutRef.current = setTimeout(() => setCopiedCouponCode(""), 1000);
-      toast.success(`Copied ${code}`);
+      copyResetTimeoutRef.current = setTimeout(() => setCopiedCouponCode(""), 2000);
+      toast.success(`Coupon code ${code} copied!`);
     } catch (error) {
       logError("copyCouponCode", error);
       toast.error("Unable to copy code");
@@ -1497,25 +1498,35 @@ const ProductUI = ({ openAuthModal }) => {
                   )}
 
                   {/* Title */}
-                  <h1 className="text-sm sm:text-2xl  text-gray-900 leading-snug tracking-tight">
+                  <h1 className="text-base sm:text-xl lg:text-2xl font-normal text-gray-900 leading-snug tracking-tight">
                     {title}
-                    {/* {product.title.length > 60 ? `${product.title}...` : product.title} */}
                   </h1>
 
-                  {/* Brand + Rating */}
-                  <div className="flex flex-col flex-wrap gap-2">
-                    {brand && brand.toLowerCase() !== "generic" && (
-                      <span className="text-sm text-gray-500">
-                        by <span className="text-orange-500 font-semibold">{brand}</span>
-                      </span>
-                    )}
-   
-                    {/* PRODUCT CODE */}
+                  {/* Meta row: Rating, SKU, Brand */}
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <div className="flex items-center w-fit px-2.5 py-1 rounded-md gap-1.5 bg-gray-100 text-xs text-gray-700">
+                      <div className="flex items-center gap-1 font-semibold text-gray-900">
+                        <span>{Number(displayAvg).toFixed(1)}</span>
+                        <Star size={12} fill="#F7C85C" className="text-[#F7C85C]" />
+                      </div>
+                      <div className="w-px h-3 bg-gray-300"></div>
+                      <div className="flex items-center font-medium text-gray-600">
+                        {displayCount} {displayCount === 1 ? "rating" : "ratings"}
+                      </div>
+                    </div>
+
                     {productCode && (
-                      <span className="text-[15px] text-gray-700 font-mon">
+                      <span className="text-xs text-black font-mono bg-gray-50 border border-gray-200/80 px-2 py-0.5 rounded-md font-medium">
                         {productCode}
                       </span>
                     )}
+
+                    {brand && brand.toLowerCase() !== "generic" && (
+                      <span className="text-xs text-gray-500">
+                        by <span className="text-orange-600 font-medium">{brand}</span>
+                      </span>
+                    )}
+                  </div>
 {(useFlatVariantPicker ? variantSelectOptions.length > 0 : attrKeys.length > 0) && (
   <>
     <div className="h-px bg-gray-100" />
@@ -1588,26 +1599,13 @@ const ProductUI = ({ openAuthModal }) => {
   </>
 )}
 
-                    <div className="flex items-center w-fit px-1 py-2 rounded-lg gap-2 bg-gray-100">
-                      <div className="flex text-sm items-center gap-2">
-                        {Number(displayAvg).toFixed(1)}{" "}
-                        <Star size={14} fill="#F7C85C" className="text-[#F7C85C]" />
-                      </div>
-                      <div className="w-[1.5px] h-5 bg-zinc-300"></div>
-                      <div className="text-sm">
-                        {displayCount}{" "}
-                        {displayCount === 1 ? "rating" : "ratings"}
-                      </div>
-                    </div>
-                  </div>
-
                   {/* Price */}
-                  <div className="flex items-end gap-3 flex-wrap">
-                    <span className="text-2xl sm:text-3xl font-extrabold text-gray-900">{fmt(salePrice)}</span>
+                  <div className="flex items-baseline gap-2.5 flex-wrap pt-1">
+                    <span className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">{fmt(salePrice)}</span>
                     {hasDisc && (
                       <>
-                        <span className="text-sm text-gray-400 line-through mb-0.5">{fmt(basePrice)}</span>
-                        <span className="bg-[#79AE6F] text-white text-xs font-bold px-2.5 py-1 rounded-lg mb-0.5">
+                        <span className="text-sm sm:text-base text-gray-400 line-through font-normal">{fmt(basePrice)}</span>
+                        <span className="bg-[#79AE6F] text-white text-xs font-semibold px-2 py-0.5 rounded-md">
                           {discPct}% OFF
                         </span>
                       </>
@@ -1615,25 +1613,26 @@ const ProductUI = ({ openAuthModal }) => {
                   </div>
 
                   {/* ── SOLD INFO + FOMO LABELS ── */}
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-1.5">
 
                     {/* Sold count */}
                     {product?.soldInfo?.enabled && product?.soldInfo?.count > 0 && (
-                      <p className="font-medium text-zinc-900 flex items-center gap-1 text-sm">
-                        <span className="font-bold text-[crimson] text-sm">
-                          {formatCount(product.soldInfo.count)} bought in past month
-                        </span>
+                      <p className="text-xs text-gray-600 flex items-center gap-1">
+                        <span className="font-semibold text-rose-600">
+                          {formatCount(product.soldInfo.count)} bought
+                        </span>{" "}
+                        in past month
                       </p>
                     )}
 
                     {/* Stock Fomo — new schema (e.g. "Only 3 left!") */}
                     {product?.fomo?.stockFomo?.enabled && product?.fomo?.stockFomo?.label && inStock && (
-                      <div className="flex items-center gap-2 bg-red-50 border border-red-100 rounded-xl px-3 py-2 w-fit">
+                      <div className="flex items-center gap-2 bg-amber-50/80 border border-amber-200/70 rounded-lg px-2.5 py-1 w-fit">
                         <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                         </span>
-                        <p className="text-xs font-semibold text-red-700">
+                        <p className="text-xs font-medium text-amber-800">
                           {product.fomo.stockFomo.label}
                         </p>
                       </div>
@@ -1641,12 +1640,12 @@ const ProductUI = ({ openAuthModal }) => {
 
                     {/* Viewing Fomo — new schema (e.g. "12 people viewing now") */}
                     {product?.fomo?.viewingFomo?.enabled && product?.fomo?.viewingFomo?.label && (
-                      <div className="flex items-center gap-2 bg-orange-50 border border-orange-100 rounded-xl px-3 py-2 w-fit">
+                      <div className="flex items-center gap-2 bg-orange-50/80 border border-orange-200/70 rounded-lg px-2.5 py-1 w-fit">
                         <span className="relative flex h-2 w-2">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
                           <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
                         </span>
-                        <p className="text-xs font-semibold text-orange-700">
+                        <p className="text-xs font-medium text-orange-800">
                           {product.fomo.viewingFomo.label}
                         </p>
                       </div>
@@ -1655,12 +1654,12 @@ const ProductUI = ({ openAuthModal }) => {
                     {/* Fallback fomoLabel — old schema, stock-aware */}
                     {!product?.fomo?.stockFomo && !product?.fomo?.viewingFomo && product?.fomo?.enabled && product?.fomoLabel &&
                       (inStock || !isStockRelatedLabel(product.fomoLabel)) && (
-                        <div className="flex items-center gap-2 bg-orange-50 border border-orange-100 rounded-xl px-3 py-2 w-fit">
+                        <div className="flex items-center gap-2 bg-amber-50/80 border border-amber-200/70 rounded-lg px-2.5 py-1 w-fit">
                           <span className="relative flex h-2 w-2">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                           </span>
-                          <p className="text-xs font-semibold text-orange-700">
+                          <p className="text-xs font-medium text-amber-800">
                             {product.fomoLabel}
                           </p>
                         </div>
@@ -1701,17 +1700,17 @@ const ProductUI = ({ openAuthModal }) => {
                                 disabled={localLoading.add}
                                 className="
                                   flex-1 min-w-0
-                                  px-4 sm:px-6 md:px-8
+                                  px-4 sm:px-6
                                   cursor-pointer
                                   py-3
                                   rounded-xl
-                                  text-sm md:text-base
+                                  text-sm sm:text-base
                                   font-semibold
                                   whitespace-nowrap
                                   flex items-center justify-center gap-2
-                                  bg-[#F7A221] text-dark-900
-                                  hover:bg-[#F7A221]
-                                  transition active:scale-[0.97]
+                                  bg-[#F7A221] text-zinc-900
+                                  hover:bg-[#e09110]
+                                  transition active:scale-[0.98]
                                   disabled:opacity-70 disabled:cursor-not-allowed
                                 "
                               >
@@ -1764,10 +1763,10 @@ const ProductUI = ({ openAuthModal }) => {
                               <button
                                 onClick={handleWishlist}
                                 disabled={localLoading.wishlist}
-                                className={`px-3 sm:px-4 py-3 flex items-center justify-center gap-2 cursor-pointer text-sm font-semibold transition-all duration-200 rounded-l-2xl active:scale-[0.98]
+                                className={`px-3 sm:px-4 py-3 flex items-center justify-center gap-2 cursor-pointer text-sm font-medium transition-all duration-200 rounded-l-2xl active:scale-[0.98]
                                   ${wishlisted
                                     ? "text-red-500 bg-red-50"
-                                    : "text-gray-600 hover:bg-gray-50 hover:text-red-400"
+                                    : "text-zinc-600 hover:bg-gray-100 hover:text-zinc-900"
                                   } disabled:opacity-50`}
                               >
                                 {localLoading.wishlist
@@ -1788,8 +1787,8 @@ const ProductUI = ({ openAuthModal }) => {
                                     e.stopPropagation();
                                     setShareOpen((v) => !v);
                                   }}
-                                  className={`h-full py-3 px-3 sm:px-5 md:px-6 flex items-center justify-center cursor-pointer gap-2 text-sm font-semibold transition-all duration-200 rounded-r-2xl active:scale-[0.98]
-                                    ${shareOpen ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
+                                  className={`h-full py-3 px-3 sm:px-5 md:px-6 flex items-center justify-center cursor-pointer gap-2 text-sm font-medium transition-all duration-200 rounded-r-2xl active:scale-[0.98]
+                                    ${shareOpen ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-gray-100 hover:text-zinc-900"}`}
                                 >
                                   <Share2 size={15} />
                                   <span className="hidden sm:inline">Share</span>
@@ -1865,7 +1864,7 @@ const ProductUI = ({ openAuthModal }) => {
                                 setL("buyNow", false);
                               }
                             }}
-                            className="w-full py-3 rounded-xl text-base sm:text-lg font-semibold bg-zinc-900 text-white hover:bg-[#F7A221] transition active:scale-[0.97] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                            className="w-full py-3 rounded-xl text-sm sm:text-base font-semibold bg-zinc-900 text-white hover:bg-zinc-800 transition active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                           >
                             {localLoading.buyNow
                               ? <><Loader2 size={16} className="animate-spin" /> Processing...</>
@@ -1918,13 +1917,33 @@ const ProductUI = ({ openAuthModal }) => {
                               </p>
                             </div>
                           </div>
-                          <button
-                            onClick={() => handleCopyCouponCode(coupon.code)}
-                            type="button"
-                            className="text-sm font-semibold text-red-500 hover:text-red-600 transition-colors focus:outline-none cursor-pointer"
-                          >
-                            {copiedCouponCode === String(coupon.code || "").trim().toUpperCase() ? "Copied" : "Copy code"}
-                          </button>
+                          {(() => {
+                            const isCopied = copiedCouponCode === String(coupon.code || "").trim().toUpperCase();
+                            return (
+                              <button
+                                onClick={() => handleCopyCouponCode(coupon.code)}
+                                type="button"
+                                title={isCopied ? "Code copied!" : "Copy code"}
+                                aria-label={isCopied ? "Code copied" : "Copy code"}
+                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 cursor-pointer focus:outline-none shrink-0 ${
+                                  isCopied
+                                    ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
+                                    : "bg-gray-100 hover:bg-gray-200 text-gray-700 hover:text-gray-900 border border-transparent"
+                                }`}
+                              >
+                                {isCopied ? (
+                                  <>
+                                    <Check size={14} className="text-emerald-600" />
+                                    <span>Code copied!</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy size={14} className="text-gray-600" />
+                                  </>
+                                )}
+                              </button>
+                            );
+                          })()}
                         </div>
                       ))}
                       {!couponsLoading && topCoupons.length === 0 && (
@@ -1952,8 +1971,8 @@ const ProductUI = ({ openAuthModal }) => {
                           <FileText size={15} className="text-purple-600" />
                         </div>
                         <div className="cursor-pointer">
-                          <p className="text-sm font-semibold text-gray-900">Product Description</p>
-                          <p className="text-[11px] text-gray-400 mt-0.5">Highlights, specs & details</p>
+                          <p className="text-base font-semibold text-gray-900">Product Description</p>
+                          <p className="text-[11px] text-gray-500 mt-0.5">Highlights, specs & details</p>
                         </div>
                       </div>
                       <ChevronDown
@@ -1968,10 +1987,10 @@ const ProductUI = ({ openAuthModal }) => {
                         {/* About */}
                         {(desc?.trim() || title) && (
                           <div className="px-5 sm:px-6 py-5">
-                            <p className="text-[10px] uppercase tracking-widest text-gray-400 font-medium mb-3">About this item</p>
-                            <p className="text-sm text-gray-600 font-bold leading-relaxed">{title}</p> <br />
+                            <p className="text-[10px] uppercase tracking-widest text-gray-500 font-medium mb-2.5">About this item</p>
+                            <p className="text-[15px] sm:text-[16px] text-gray-900 font-bold leading-snug">{title}</p>
                             {desc?.trim() && (
-                              <p className="text-sm text-gray-600 leading-relaxed">{desc}</p>
+                              <p className="text-[12px] text-gray-600 leading-relaxed whitespace-pre-line mt-3">{desc}</p>
                             )}
                           </div>
                         )}

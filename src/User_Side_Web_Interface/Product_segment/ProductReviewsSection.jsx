@@ -557,7 +557,7 @@ export function ProductReviewCompose() {
     >
       <div className="border border-zinc-100 rounded-2xl overflow-hidden bg-white flex flex-col min-h-0 w-full">
         <div className="px-4 py-5 sm:px-6 sm:pt-6 sm:pb-4 flex-shrink-0 border-b border-zinc-100/90">
-          <p className="text-lg font-bold text-gray-900 mb-3">Customer reviews</p>
+          <p className="text-lg font-bold text-gray-900 mb-3">Customer Reviews</p>
 
           {reviewsLoading ? (
             <p className="text-sm text-gray-500 py-2">Loading reviews…</p>

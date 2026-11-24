@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { cn } from '../../lib/utils';
 
 /**
@@ -10,7 +10,7 @@ import { cn } from '../../lib/utils';
  */
 export function AnimatedListItem({ children, className }) {
   return (
-    <motion.div
+    <Motion.div
       layout
       initial={{ scale: 0, opacity: 0 }}
       animate={{ scale: 1, opacity: 1, originY: 0 }}
@@ -19,7 +19,7 @@ export function AnimatedListItem({ children, className }) {
       className={cn('mx-auto w-full', className)}
     >
       {children}
-    </motion.div>
+    </Motion.div>
   );
 }
 
