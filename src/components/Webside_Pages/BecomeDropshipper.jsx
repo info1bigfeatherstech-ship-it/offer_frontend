@@ -1,14 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowUpRight, BadgeCheck, Package, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Package, Truck } from "lucide-react";
 import { getSubscriptionSettings } from "../../SERVICES/dropshipperAuthApi";
-
-const PORTAL_FALLBACK = "http://localhost:5174/register";
-
-function portalUrl() {
-  const raw = String(import.meta.env.VITE_DROPSHIPPER_PORTAL_URL || "").trim();
-  return raw || PORTAL_FALLBACK;
-}
 
 function formatInr(value) {
   const amount = Number(value);
@@ -52,8 +45,6 @@ export default function BecomeDropshipper() {
       cancelled = true;
     };
   }, []);
-
-  const href = portalUrl();
 
   return (
     <div className="relative bg-[#F9FAFB] text-slate-800 font-sans selection:bg-[#f7a221] selection:text-black">
@@ -145,16 +136,21 @@ export default function BecomeDropshipper() {
                 New applications are paused right now. You can still open the partner portal to check status or sign in.
               </p>
             )}
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f7a221] px-6 py-3.5 text-sm font-bold text-black transition-colors hover:bg-[#e89412] sm:w-auto"
-            >
-              Continue to registration
-              <ArrowUpRight size={18} />
-            </a>
-            <p className="text-xs text-slate-400">Opens the dropshipper portal in a new tab.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to="/dropshipper/register"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f7a221] px-6 py-3.5 text-sm font-bold text-black transition-colors hover:bg-[#e89412] sm:w-auto"
+              >
+                Continue to registration
+                <ArrowRight size={18} />
+              </Link>
+              <Link
+                to="/dropshipper/login"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-800 transition-colors hover:border-[#f7a221] hover:bg-amber-50 sm:w-auto"
+              >
+                Dropshipper Login
+              </Link>
+            </div>
           </div>
         </div>
       </div>

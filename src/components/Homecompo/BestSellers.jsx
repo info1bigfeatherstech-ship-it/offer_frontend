@@ -86,19 +86,23 @@ const BestSellers = () => {
     <section data-owb-section="just-arrived" className="container mx-auto px-4 py-12 md:py-20 font-">
 
       {/* Header */}
-      <div className="flex items-end justify-between mb-10 border-b border-zinc-100 pb-6" id="best-sellers">
-        <div className="space-y-1">
-          
-           <h3 className="text-2xl sm:text-2xl md:text-4xl font-lato flex items-center gap-2 md:gap-4 text-gray-900 mb-4 sm:mb-0">
-            <span className="w-2 h-8 md:w-3 md:h-12 bg-[#f7a221] rounded-full" />
-            Just Arrived
-          </h3>
+      <div className="flex items-end justify-between mb-8 border-b border-zinc-100 pb-5" id="best-sellers">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h3 className="text-2xl sm:text-2xl md:text-4xl font-lato flex items-center gap-2.5 md:gap-4 text-gray-900 mb-0">
+              <span className="w-2.5 h-8 md:w-3.5 md:h-11 bg-gradient-to-b from-[#f7a221] to-amber-500 rounded-full shadow-[0_0_15px_rgba(247,162,33,0.55)]" />
+              Just Arrived
+            </h3>
+            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-700 border border-amber-500/30 shadow-sm">
+              ⚡ New Drops
+            </span>
+          </div>
           
           <div className="flex items-center gap-2">
-            <span className="w-4 h-[1px] bg-yellow-600" />
-            <p className="text-[8px] font-bold uppercase tracking-[0.3em] text-yellow-600 underline underline-offset-4">
-              Community Favorites
-            </p>
+            <span className="w-5 h-[1.5px] bg-[#f7a221]" />
+            <span className="text-[12px] sm:text-[11px] font-bold uppercase tracking-[0.15em] text-red-500">
+              COMMUNITY FAVORITES
+            </span>
           </div>
         </div>
         {/* <button

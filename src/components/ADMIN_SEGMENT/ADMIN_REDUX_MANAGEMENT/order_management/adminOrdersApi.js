@@ -225,6 +225,22 @@ export const adminOrdersApi = createApi({
       ],
     }),
 
+    grantAdminReturnCreditPoints: builder.mutation({
+      query: ({ orderId, amountInr, note }) => ({
+        url: `/orders/admin/returns/requests/${encodeURIComponent(String(orderId))}/credit-points`,
+        method: 'POST',
+        body: {
+          ...(amountInr !== undefined && amountInr !== '' ? { amountInr: Number(amountInr) } : {}),
+          ...(note ? { note } : {}),
+        },
+      }),
+      invalidatesTags: (result, error, arg) => [
+        { type: 'AdminOrderTracking', id: 'RETURNS_LIST' },
+        { type: 'AdminOrderTracking', id: `RETURN_${arg.orderId}` },
+        { type: 'AdminOrdersList', id: arg.orderId },
+      ],
+    }),
+
     adminReturnReversePickupRetry: builder.mutation({
       query: ({ orderId }) => ({
         url: `/orders/admin/returns/requests/${encodeURIComponent(String(orderId))}/reverse-pickup/retry`,
@@ -814,6 +830,7 @@ export const {
   useGetAdminReturnRequestDetailQuery,
   useDecideAdminReturnRequestMutation,
   useInitiateAdminReturnRefundMutation,
+  useGrantAdminReturnCreditPointsMutation,
   useAdminReturnReversePickupRetryMutation,
   useAdminReturnReversePickupSyncMutation,
   useAdminReturnReversePickupInitiateMutation,

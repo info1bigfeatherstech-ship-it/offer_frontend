@@ -22,7 +22,7 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 
-import hero1 from '../../assets/hero/hero-1.webp';
+import heroKitchen from '../../assets/hero/hero-kitchen.jpeg';
 import hero2 from '../../assets/hero/hero-2.webp';
 import hero3 from '../../assets/hero/hero-3.webp';
 import hero4 from '../../assets/hero/hero-4.webp';
@@ -30,9 +30,9 @@ import hero5 from '../../assets/hero/hero-5.webp';
 
 /* Same artwork as OWB/banners (1)→(5), served locally so Cloudinary 401 cannot blank the hero. */
 const slides = [
-  { id: 1, image: hero1, alt: 'Offer 1' },
-  { id: 2, image: hero2, alt: 'Offer 2' },
-  { id: 3, image: hero3, alt: 'Offer 3' },
+  { id: 1, image: heroKitchen, alt: 'Home & Kitchen - Smart Living, Better Life' },
+  { id: 2, image: hero2, alt: 'Safe, Soft & Loving Baby Toys' },
+  { id: 3, image: hero3, alt: 'Smart Gadgets' },
   { id: 4, image: hero4, alt: 'Offer 4' },
   { id: 5, image: hero5, alt: 'Offer 5' },
 ];

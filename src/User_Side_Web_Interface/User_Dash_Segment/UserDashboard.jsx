@@ -3,7 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     User, Package, Heart, MapPin, LogOut,
-    ChevronRight, LifeBuoy, ShoppingCart, ChevronDown
+    ChevronRight, LifeBuoy, ShoppingCart, ChevronDown,
+    Coins, Gift, Award, Wallet
 } from 'lucide-react';
 
 // Sub-page imports
@@ -13,6 +14,10 @@ import UserWishlist from './UserSubPages/UserWishlist';
 import UserAddress from './UserSubPages/UserAddress';
 import UserTicket from './UserSubPages/UserTicket';
 import UserCart from './UserSubPages/UserCart';
+import UserLoyaltyPoints from './UserSubPages/UserLoyaltyPoints';
+import UserReferral from './UserSubPages/UserReferral';
+import UserLoyaltyBadges from './UserSubPages/UserLoyaltyBadges';
+import UserCreditPoints from './UserSubPages/UserCreditPoints';
 
 import { logoutUser } from '../../components/REDUX_FEATURES/REDUX_SLICES/authSlice';
 
@@ -24,8 +29,10 @@ const UserDashboard = () => {
     const { user } = useSelector((state) => state.auth);
     //  console.log('🟢 UserDashboard - user:', user);
     
+    // Support /account/points alias alongside /account/loyaltypoints
+    const normalizedUrlTab = urlTab === 'points' ? 'loyaltypoints' : urlTab;
     // Initialize state from URL, but allow it to be null
-    const [openTab, setOpenTab] = useState(urlTab || null);
+    const [openTab, setOpenTab] = useState(normalizedUrlTab || null);
     //   console.log('🟢 UserDashboard - openTab state:', openTab);
     const activeTabRef = useRef(null);
 //     useEffect(() => {
@@ -33,12 +40,16 @@ const UserDashboard = () => {
 // }, [urlTab]);
 
     const menuItems = [
-        { id: 'userprofile',  label: 'Personal Info',     icon: <User size={20} />,      component: <UserProfile /> },
-        { id: 'userorders',   label: 'My Orders',          icon: <Package size={20} />,   component: <UserOrders /> },
-        { id: 'userwishlist', label: 'My Wishlist',        icon: <Heart size={20} />,     component: <UserWishlist /> },
-        { id: 'usercart',     label: 'My Cart',            icon: <ShoppingCart size={20} />, component: <UserCart /> },
-        { id: 'useraddress',  label: 'Manage Address',     icon: <MapPin size={20} />,    component: <UserAddress /> },
-        { id: 'usertickets',  label: 'Help & Support',     icon: <LifeBuoy size={20} />,  component: <UserTicket /> },
+        { id: 'userprofile',   label: 'Personal Info',     icon: <User size={20} />,         component: <UserProfile /> },
+        { id: 'userorders',    label: 'My Orders',         icon: <Package size={20} />,      component: <UserOrders /> },
+        { id: 'loyaltypoints', label: 'Loyalty Points',    icon: <Coins size={20} />,        component: <UserLoyaltyPoints /> },
+        { id: 'creditpoints',  label: 'Credit Points',     icon: <Wallet size={20} />,       component: <UserCreditPoints /> },
+        { id: 'referral',      label: 'Refer & Earn',      icon: <Gift size={20} />,         component: <UserReferral /> },
+        { id: 'badges',        label: 'Loyalty Badges',    icon: <Award size={20} />,        component: <UserLoyaltyBadges /> },
+        { id: 'userwishlist',  label: 'My Wishlist',       icon: <Heart size={20} />,        component: <UserWishlist /> },
+        { id: 'usercart',      label: 'My Cart',           icon: <ShoppingCart size={20} />, component: <UserCart /> },
+        { id: 'useraddress',   label: 'Manage Address',    icon: <MapPin size={20} />,       component: <UserAddress /> },
+        { id: 'usertickets',   label: 'Help & Support',    icon: <LifeBuoy size={20} />,     component: <UserTicket /> },
     ];
 
     // Deep Analyze Click Handler:

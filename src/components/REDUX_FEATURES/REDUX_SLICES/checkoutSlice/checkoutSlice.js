@@ -38,6 +38,10 @@ export const fetchCheckoutQuote = createAsyncThunk(
     {
       addressId,
       couponCode,
+      referralCode,
+      badgeOfferId,
+      loyaltyPointsToRedeem,
+      creditPointsToRedeem,
       paymentMethodHint,
       paymentPlan = "full",
       balanceCollection = "online",
@@ -47,9 +51,37 @@ export const fetchCheckoutQuote = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
+      const trimmedBadge = typeof badgeOfferId === "string" ? badgeOfferId.trim() : "";
+      const trimmedCoupon = typeof couponCode === "string" ? couponCode.trim() : "";
+      const trimmedReferral = typeof referralCode === "string" ? referralCode.trim() : "";
+      const isRfInCoupon = /^RF-\d+$/i.test(trimmedCoupon);
+
+      // Strict 5-way single-benefit exclusivity: at most one of badgeOfferId, referralCode, couponCode, loyaltyPointsToRedeem, creditPointsToRedeem
+      let effectiveBadge = "";
+      let effectiveReferral = "";
+      let effectiveCoupon = "";
+      let effectiveLoyaltyPoints = undefined;
+      let effectiveCreditPoints = undefined;
+
+      if (trimmedBadge) {
+        effectiveBadge = trimmedBadge;
+      } else if (trimmedReferral || isRfInCoupon) {
+        effectiveReferral = trimmedReferral || trimmedCoupon;
+      } else if (trimmedCoupon) {
+        effectiveCoupon = trimmedCoupon;
+      } else if (loyaltyPointsToRedeem && Math.floor(Number(loyaltyPointsToRedeem)) > 0) {
+        effectiveLoyaltyPoints = Math.floor(Number(loyaltyPointsToRedeem));
+      } else if (creditPointsToRedeem && Math.floor(Number(creditPointsToRedeem)) > 0) {
+        effectiveCreditPoints = Math.floor(Number(creditPointsToRedeem));
+      }
+
       const body = {
         addressId,
-        couponCode: couponCode || undefined,
+        couponCode: effectiveCoupon || undefined,
+        referralCode: effectiveReferral || undefined,
+        badgeOfferId: effectiveBadge || undefined,
+        loyaltyPointsToRedeem: effectiveLoyaltyPoints,
+        creditPointsToRedeem: effectiveCreditPoints,
         paymentMethodHint: paymentMethodHint || undefined,
         demoMockShipping,
         paymentPlan,
@@ -133,6 +165,10 @@ export const placeOrder = createAsyncThunk(
       paymentMethod,
       quoteId,
       couponCode,
+      referralCode,
+      badgeOfferId,
+      loyaltyPointsToRedeem,
+      creditPointsToRedeem,
       onlinePaymentMode = "full",
       paymentAdvancePercent,
       balanceCollection = "online",
@@ -146,11 +182,38 @@ export const placeOrder = createAsyncThunk(
         ? { headers: { "Idempotency-Key": idempotencyKey } }
         : undefined;
 
+      const trimmedBadge = typeof badgeOfferId === "string" ? badgeOfferId.trim() : "";
+      const trimmedCoupon = typeof couponCode === "string" ? couponCode.trim() : "";
+      const trimmedReferral = typeof referralCode === "string" ? referralCode.trim() : "";
+      const isRfInCoupon = /^RF-\d+$/i.test(trimmedCoupon);
+
+      let effectiveBadge;
+      let effectiveReferral;
+      let effectiveCoupon;
+      let effectiveLoyaltyPoints;
+      let effectiveCreditPoints;
+
+      if (trimmedBadge) {
+        effectiveBadge = trimmedBadge;
+      } else if (trimmedReferral || isRfInCoupon) {
+        effectiveReferral = trimmedReferral || trimmedCoupon;
+      } else if (trimmedCoupon) {
+        effectiveCoupon = trimmedCoupon;
+      } else if (loyaltyPointsToRedeem && Math.floor(Number(loyaltyPointsToRedeem)) > 0) {
+        effectiveLoyaltyPoints = Math.floor(Number(loyaltyPointsToRedeem));
+      } else if (creditPointsToRedeem && Math.floor(Number(creditPointsToRedeem)) > 0) {
+        effectiveCreditPoints = Math.floor(Number(creditPointsToRedeem));
+      }
+
       const payload = {
         addressId,
         paymentMethod,
         quoteId,
-        couponCode: couponCode || undefined,
+        couponCode: effectiveCoupon,
+        referralCode: effectiveReferral,
+        badgeOfferId: effectiveBadge,
+        loyaltyPointsToRedeem: effectiveLoyaltyPoints,
+        creditPointsToRedeem: effectiveCreditPoints,
         onlinePaymentMode,
         balanceCollection,
       };
@@ -397,8 +460,10 @@ const initialState = {
   /** Remaining balance after advance: "online" (Razorpay) or "cod" (courier) */
   balanceCollection: "online",
 
-  // Coupon
+  // Coupon, Loyalty Points & Store Credit Points
   couponCode: "",
+  loyaltyPointsToRedeem: 0,
+  creditPointsToRedeem: 0,
   availableCoupons: [],
   couponValidation: {
     loading: false,
@@ -457,6 +522,14 @@ const checkoutSlice = createSlice({
     },
     setCouponCode: (state, action) => {
       state.couponCode = action.payload;
+    },
+    setLoyaltyPointsToRedeem: (state, action) => {
+      const val = Number(action.payload);
+      state.loyaltyPointsToRedeem = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+    },
+    setCreditPointsToRedeem: (state, action) => {
+      const val = Number(action.payload);
+      state.creditPointsToRedeem = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
     },
     setCheckoutPolicy: (state, action) => {
       state.checkoutPolicy = action.payload ?? null;
@@ -719,6 +792,8 @@ export const {
   setPaymentPlan,
   setBalanceCollection,
   setCouponCode,
+  setLoyaltyPointsToRedeem,
+  setCreditPointsToRedeem,
   setCheckoutPolicy,
   resetQuote,
   resetCheckout,
@@ -741,6 +816,8 @@ export const selectPaymentMethod = (s) => s.checkout.paymentMethod;
 export const selectPaymentPlan = (s) => s.checkout.paymentPlan;
 export const selectBalanceCollection = (s) => s.checkout.balanceCollection;
 export const selectCouponCode = (s) => s.checkout.couponCode;
+export const selectLoyaltyPointsToRedeem = (s) => s.checkout.loyaltyPointsToRedeem;
+export const selectCreditPointsToRedeem = (s) => s.checkout.creditPointsToRedeem;
 export const selectAvailableCoupons = (s) => s.checkout.availableCoupons;
 export const selectCouponValidation = (s) => s.checkout.couponValidation;
 export const selectCheckoutLoading = (s) => s.checkout.loading;

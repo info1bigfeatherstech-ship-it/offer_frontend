@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import { ShieldAlert, Lock, User, Eye, EyeOff } from "lucide-react";
-import { useAdminLoginMutation } from "../ADMIN_REDUX_MANAGEMENT/adminAuthApi";
+import { useAdminLoginMutation, useGetAdminMeQuery } from "../ADMIN_REDUX_MANAGEMENT/adminAuthApi";
 import { selectAdminStatus, selectIsAdminAuth } from "../ADMIN_REDUX_MANAGEMENT/adminAuthSlice";
 import { useSelector } from "react-redux";
 import LOGO from "../../../assets/logo2.png";
@@ -40,6 +40,9 @@ const AdminLogin = () => {
 
     const isAlreadyAuth = useSelector(selectIsAdminAuth);
     const adminStatus   = useSelector(selectAdminStatus);
+
+    // Resolve "idle" (expired/undecodable token in storage) so /admin/login never spins forever
+    useGetAdminMeQuery(undefined, { skip: adminStatus !== "idle" });
 
     const [adminLogin, { isLoading }] = useAdminLoginMutation();
 
