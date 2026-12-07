@@ -1011,10 +1011,11 @@ const Checkout = () => {
   const [selectedBadgeOfferId, setSelectedBadgeOfferId] = useState(() => searchParams.get("badgeOfferId") || "");
   const [badgeValidating, setBadgeValidating] = useState(false);
 
-  // Load loyalty settings, wallet balance, credit points, and badge offers on checkout mount
+  // Load loyalty settings, wallet balance, credit points, and badge offers on mount,
+  // when entering Payment step (step === 3), and when returning to the tab after admin edits.
   useEffect(() => {
     let active = true;
-    (async () => {
+    const refreshRewardsAndBadges = async () => {
       try {
         const [settingsRes, meRes, badgeRes, creditRes] = await Promise.all([
           getLoyaltySettings().catch(() => null),
@@ -1030,9 +1031,21 @@ const Checkout = () => {
       } catch {
         /* non-blocking */
       }
-    })();
-    return () => { active = false; };
-  }, []);
+    };
+
+    refreshRewardsAndBadges();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        refreshRewardsAndBadges();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [step]);
   const [showRazorpay, setShowRazorpay] = useState(false);
   const [razorpayOrderData, setRazorpayOrderData] = useState(null);
   const [paymentError, setPaymentError] = useState(null);
