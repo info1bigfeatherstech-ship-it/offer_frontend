@@ -89,8 +89,8 @@ const Homepage = ({ onOpenAuth }) => {
         {!error.categories &&
           !loading.categories &&
           categories.length > 0 &&
-          categories.map((cat) => (
-            <CategorySection key={cat.slug} slug={cat.slug} title={cat.name} />
+          categories.map((cat, idx) => (
+            <CategorySection key={cat.slug} slug={cat.slug} title={cat.name} index={idx} />
           ))}
       </main>
     </>

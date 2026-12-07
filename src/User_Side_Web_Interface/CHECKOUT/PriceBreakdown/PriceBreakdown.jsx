@@ -40,6 +40,14 @@ const PriceBreakdown = ({
   const {
     itemsSubtotal,
     promotionDiscount,
+    loyaltyPointsRedeemed = 0,
+    loyaltyPointsDiscount: legacyLoyaltyDiscount = 0,
+    loyaltyDiscount: quoteLoyaltyDiscount,
+    creditPointsRedeemed = 0,
+    creditDiscount: quoteCreditDiscount = 0,
+    appliedReferralCode,
+    referralApplied,
+    badgeOfferApplied,
     deliveryCharges,
     taxes,
     amountPayable,
@@ -47,6 +55,11 @@ const PriceBreakdown = ({
     deliveryEstimate,
     codAvailable,
   } = quote;
+
+  const loyaltyPointsDiscount = Number(quoteLoyaltyDiscount ?? legacyLoyaltyDiscount ?? 0);
+  const activePromoLabel = couponApplied || referralApplied || appliedReferralCode;
+  const badgeDiscountInr = Number(badgeOfferApplied?.discountInr ?? 0);
+  const badgeBonusPts = Number(badgeOfferApplied?.bonusPoints ?? 0);
 
   const advancePercent =
     advancePercentProp != null && Number.isFinite(Number(advancePercentProp))
@@ -88,9 +101,50 @@ const PriceBreakdown = ({
         ...(promotionDiscount > 0
           ? [
               {
-                label: `Additional discount${couponApplied ? ` (${couponApplied})` : ""}`,
+                label: `Additional discount${activePromoLabel ? ` (${activePromoLabel})` : ""}`,
                 value: <span className="text-green-600">− {fmt(promotionDiscount)}</span>,
                 icon: <Tag size={12} className="text-green-500" />,
+                green: true,
+              },
+            ]
+          : []),
+        ...(loyaltyPointsDiscount > 0
+          ? [
+              {
+                label: `Loyalty Points${loyaltyPointsRedeemed ? ` (${loyaltyPointsRedeemed} pts)` : ""}`,
+                value: <span className="text-green-600">− {fmt(loyaltyPointsDiscount)}</span>,
+                icon: <Tag size={12} className="text-green-500" />,
+                green: true,
+              },
+            ]
+          : []),
+        ...(Number(quoteCreditDiscount) > 0
+          ? [
+              {
+                label: `Credit Points${creditPointsRedeemed ? ` (${creditPointsRedeemed} pts)` : ""}`,
+                value: <span className="text-green-600">− {fmt(quoteCreditDiscount)}</span>,
+                icon: <Tag size={12} className="text-emerald-600" />,
+                green: true,
+              },
+            ]
+          : []),
+        ...(badgeOfferApplied
+          ? [
+              {
+                label: `${badgeOfferApplied.badgeName || "Member"} Offer (${badgeOfferApplied.title})`,
+                value:
+                  badgeDiscountInr > 0 ? (
+                    <span className="text-green-600">− {fmt(badgeDiscountInr)}</span>
+                  ) : badgeOfferApplied.giftSnapshot ? (
+                    <span className="text-green-600">Free Gift (₹0)</span>
+                  ) : badgeOfferApplied.freeShippingInr > 0 ? (
+                    <span className="text-green-600">Free Shipping</span>
+                  ) : badgeBonusPts > 0 ? (
+                    <span className="text-amber-700">+{badgeBonusPts} Bonus Pts</span>
+                  ) : (
+                    <span className="text-green-600">Applied</span>
+                  ),
+                icon: <Tag size={12} className="text-amber-500" />,
                 green: true,
               },
             ]
@@ -112,8 +166,15 @@ const PriceBreakdown = ({
     ...shippingRow,
     ...(promotionDiscount > 0
       ? [{
-          label: `Discount${couponApplied ? ` (${couponApplied})` : ""}`,
+          label: `Discount${activePromoLabel ? ` (${activePromoLabel})` : ""}`,
           value: <span className="text-green-600">- {fmt(promotionDiscount)}</span>,
+          icon: <Tag size={12} className="text-green-500" />,
+        }]
+      : []),
+    ...(loyaltyPointsDiscount > 0
+      ? [{
+          label: `Loyalty Points${loyaltyPointsRedeemed ? ` (${loyaltyPointsRedeemed} pts)` : ""}`,
+          value: <span className="text-green-600">- {fmt(loyaltyPointsDiscount)}</span>,
           icon: <Tag size={12} className="text-green-500" />,
         }]
       : []),

@@ -9,6 +9,30 @@
   --color-secondary: #e31e24;
   --color-secondary-hover: #c2181d;
   --color-accent: #09cdff;
+
+  /* Dropshipper Dashboard brand tokens */
+  --color-brand-50: #EEF2FF;
+  --color-brand-100: #E0E7FF;
+  --color-brand-200: #C7D2FE;
+  --color-brand-300: #A5B4FC;
+  --color-brand-400: #818CF8;
+  --color-brand-500: #6366F1;
+  --color-brand-600: #4F46E5;
+  --color-brand-700: #4338CA;
+  --color-brand-800: #3730A3;
+  --color-brand-900: #312E81;
+  --color-brand-950: #1E1B4B;
+
+  --shadow-soft-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+  --shadow-soft: 0 4px 16px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -2px rgba(15, 23, 42, 0.03);
+  --shadow-soft-lg: 0 10px 25px -3px rgba(15, 23, 42, 0.08), 0 4px 10px -3px rgba(15, 23, 42, 0.03);
+  --shadow-soft-indigo: 0 8px 24px -4px rgba(79, 70, 229, 0.18);
+}
+
+.glass-header {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 /* ✅ Apply font globally (v4 correct way) */
@@ -223,5 +247,31 @@ body {
 .bell-shake {
   animation: bell-shake 3.5s ease-in-out infinite;
   transform-origin: top center;
+}
+
+@keyframes shine-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-shine-sweep {
+  animation: shine-sweep 4s linear infinite;
+}
+
+@keyframes marquee-loop {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+.animate-marquee-loop {
+  animation: marquee-loop 28s linear infinite;
 }
 

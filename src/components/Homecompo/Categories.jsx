@@ -130,11 +130,17 @@ const Categories = () => {
       <section className="container mx-auto px-4">
 
         {/* Header — id for /#top-categories deep link (About page CTA, etc.) */}
-        <div id="top-categories" className="flex flex-row items-center justify-center mb-8 md:mb-12">
+        <div id="top-categories" className="flex flex-col items-center justify-center mb-8 md:mb-12 space-y-1.5">
           <h3 className="text-xl sm:text-2xl md:text-4xl font-lato flex items-center gap-2 md:gap-4 text-gray-900">
             <span className="w-2 h-8 md:w-3 md:h-12 bg-[#f7a221] rounded-full shadow-[0_0_15px_rgba(247,162,33,0.3)]" />
             Top Categories
           </h3>
+          <div className="flex items-center gap-2">
+            <span className="w-5 h-[1.5px] bg-[#f7a221]" />
+            <span className="text-[12px] sm:text-[11px] font-bold uppercase tracking-[0.15em] text-red-500">
+              EXPLORE COLLECTIONS
+            </span>
+          </div>
         </div>
 
         {/* Grid */}
@@ -155,7 +161,7 @@ const Categories = () => {
                 onKeyDown={(e) => e.key === "Enter" && handleCategoryClick(cat)}
                 className="flex flex-col items-center group cursor-pointer transition-all duration-300 w-full max-w-[180px] mx-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f7a221] rounded-2xl"
               >
-                <div className="w-full aspect-square rounded-2xl sm:rounded-[2rem] md:rounded-[3rem] overflow-hidden relative ring-1 ring-black/5 group-hover:shadow-lg group-hover:-translate-y-1 transition-all duration-300 bg-gray-100">
+                <div className="w-full aspect-square rounded-2xl sm:rounded-[2rem] md:rounded-[3rem] overflow-hidden relative ring-1 ring-black/5 group-hover:shadow-xl group-hover:-translate-y-1.5 group-hover:ring-2 group-hover:ring-[#f7a221]/30 transition-all duration-300 bg-gray-100">
                   {/*
                     Image source: admin category.cardImage.url (Top Categories tile).
                     Banner stays on category.image for the category page hero.

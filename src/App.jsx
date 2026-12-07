@@ -19,6 +19,7 @@ const UserDashboard = lazy(() => import("./User_Side_Web_Interface/User_Dash_Seg
 const AdminDashboard = lazy(() => import("./components/ADMIN_SEGMENT/Admin_dashboard"));
 const UserTab = lazy(() => import("./components/ADMIN_SEGMENT/ADMIN_TABS/USER/UserTab"));
 const InfluencerFormPage = lazy(() => import("./components/ADMIN_SEGMENT/Influencer/Influencer"));
+const DropshipperApp = lazy(() => import("./dropshipper-dashboard/DropshipperApp"));
 
 // ── New admin auth imports ────────────────────────────────────────────────────
 import AdminLogin        from "./components/ADMIN_SEGMENT/ADMIN_LOGIN_SEGMENT/AdminLogin";
@@ -45,7 +46,7 @@ import ContactUs from "./components/Common/Contact";
 import TagProducts from "./User_Side_Web_Interface/User_Dash_Segment/UserSubPages/TagProducts";
 import BulkOrderPage from "./components/Webside_Pages/BulkOrderPage";
 // Hidden until dropshipper public flow is fully tested
-// import BecomeDropshipper from "./components/Webside_Pages/BecomeDropshipper";
+import BecomeDropshipper from "./components/Webside_Pages/BecomeDropshipper";
 import CustomizeGiftPage from "./components/Webside_Pages/CustomizeGiftPage";
 import AboutUs from "./components/Common/AboutUs";
 import Policy from "./components/Common/Policy";
@@ -78,7 +79,8 @@ const AppContent = () => {
                          location.pathname.startsWith('/babadash') ||
                          location.pathname.startsWith('/admin/login') ||
                          location.pathname.startsWith('/admin/unauthorized')||
-                         location.pathname.startsWith('/no-access');
+                         location.pathname.startsWith('/no-access') ||
+                         location.pathname.startsWith('/dropshipper');
 
     // ── Cart & wishlist — fine here, they drive Navbar badges ────────────────
     // DO NOT call these again inside any tab component
@@ -320,7 +322,8 @@ const AppContent = () => {
                 <Route path="/bulk"          element={<BulkOrderPage />} />
                 <Route path="/bulk-order"    element={<BulkOrderPage />} />
                 {/* Hidden until dropshipper public flow is fully tested */}
-                {/* <Route path="/become-dropshipper" element={<BecomeDropshipper />} /> */}
+                <Route path="/become-dropshipper" element={<BecomeDropshipper />} />
+                <Route path="/dropshipper/*" element={<DropshipperApp />} />
                 <Route path="/customize-gift" element={<CustomizeGiftPage />} />
                 <Route path="/Influencer" element={<InfluencerFormPage/>} />
 

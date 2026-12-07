@@ -161,10 +161,13 @@ export default function RequestsTab() {
       const action = kind === "approve" ? approveDropshipperRequest : rejectDropshipperRequest;
       const data = await action(selected.id, { note });
       const warn = kind === "approve" && data?.otpSent === false;
-      toast[warn ? "warn" : "success"](
-        data?.message || (kind === "approve" ? "Application approved" : "Application rejected")
-      );
-      if (data?.request) setSelected(data.request);
+      const defaultMsg =
+        kind === "approve"
+          ? "Dropshipper application approved! Activation OTP sent."
+          : "Dropshipper application rejected.";
+      toast[warn ? "warn" : "success"](data?.message || defaultMsg);
+      setSelected(null);
+      setNote("");
       await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, "Could not update this request"));

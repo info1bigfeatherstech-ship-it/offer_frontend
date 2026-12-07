@@ -6,6 +6,7 @@ import { DEMO_TAB_REGISTRY } from "./ADMIN_TABS/DEMO/demoTabRegistry";
 import { REVIEW_TAB_REGISTRY } from "./ADMIN_TABS/CUSTOMER_REVIEW/reviewTabRegistry";
 import { ORDERS_TAB_REGISTRY } from "./ADMIN_TABS/OrderTab/ordersTabRegistry";
 import { DROPSHIPPER_TAB_REGISTRY } from "./ADMIN_TABS/DROPSHIPPER_TAB/dropshipperTabRegistry";
+import { MARKETING_TAB_REGISTRY } from "./ADMIN_TABS/MARKETING/marketingTabRegistry";
 
 
 const OrdersDashboard = lazy(() => import("./ADMIN_TABS/OrderTab/OrdersDashboard"));
@@ -19,7 +20,7 @@ const CustomerDashboard = lazy(() => import("./ADMIN_TABS/CUSTOMER_SEGMENT/Custo
 const UtilitiesTab = lazy(() => import("./ADMIN_TABS/Utilities/UtilitiesTab"));
 const WebsiteDashboard = lazy(() => import("./ADMIN_TABS/WEBSITE_TAB/WebsiteDashboard"));
 const EcomTab = lazy(() => import("./ADMIN_TABS/ECOMMERCE/EcomTab"));
-const MarketingTab = lazy(() => import("./ADMIN_TABS/MARKETING/MarketingTab"));
+const MarketingDashboard = lazy(() => import("./ADMIN_TABS/MARKETING/MarketingDashboard"));
 const SupportTab = lazy(() => import("./ADMIN_TABS/SUPPORT/SupportTab"));
 const SettingsDashboard = lazy(() => import("./ADMIN_TABS/SETTINGS/SettingsDashboard"));
 const ReviewsDashboard = lazy(() => import("./ADMIN_TABS/CUSTOMER_REVIEW/ReviewsDashboard"));
@@ -143,10 +144,10 @@ export const TAB_REGISTRY = [
   {
     id: "marketing",
     label: "Marketing",
-    // icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z",
     icon: "M11 5L6 9H2v6h4l5 4V5zm8 4a5 5 0 010 6m-3-3a2 2 0 010 2",
-    component: MarketingTab,
+    component: MarketingDashboard,
     badge: null,
+    subItems: MARKETING_TAB_REGISTRY,
   },
 
   {

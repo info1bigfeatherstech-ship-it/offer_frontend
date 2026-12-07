@@ -487,7 +487,7 @@ const SearchModal = ({ isOpen, onClose, initialQuery = '' }) => {
                   onChange={handleSearchChange}
                   placeholder="Search for products, brands, categories..."
                   className="w-full py-3.5 pl-12 pr-12 rounded-xl border-2 border-gray-200 focus:border-[#F7A221] focus:outline-none transition-colors text-base"
-                  aria-label="Search products"
+                  aria-label="Search Products"
                 />
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 {searchTerm && (
