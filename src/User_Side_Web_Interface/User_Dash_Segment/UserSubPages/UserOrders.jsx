@@ -630,16 +630,147 @@ const OrderDetail = ({ orderId, onBack }) => {
       )}
 
       {/* TOTALS */}
-      <div
-        className="
-          grid grid-cols-2 lg:grid-cols-4
-          gap-4
-          pt-4
-          border-t border-gray-100
-        "
-      >
-        {[
+      {(() => {
+        const refObj =
+          (order?.referralApplied && typeof order.referralApplied === "object"
+            ? order.referralApplied
+            : null) ||
+          (order?.referral && typeof order.referral === "object" ? order.referral : null);
+        const refCode =
+          order?.referralCode ||
+          order?.appliedReferralCode ||
+          refObj?.code ||
+          (typeof order?.referralApplied === "string" ? order.referralApplied : "") ||
+          "";
+
+        const couponObj =
+          (order?.couponApplied && typeof order.couponApplied === "object"
+            ? order.couponApplied
+            : null) ||
+          (order?.coupon && typeof order.coupon === "object" ? order.coupon : null);
+        const couponLabel =
+          order?.couponCode ||
+          order?.appliedCouponCode ||
+          couponObj?.code ||
+          (typeof order?.couponApplied === "string" ? order.couponApplied : "") ||
+          order?.promoCode ||
+          order?.promotion?.code ||
+          "";
+
+        const loyaltyPts = Number(
+          order?.loyaltyPointsRedeemed ?? order?.loyalty?.pointsRedeemed ?? 0
+        );
+        const creditPts = Number(
+          order?.creditPointsRedeemed ?? order?.credit?.pointsRedeemed ?? 0
+        );
+
+        const promoDiscount = Number(
+          order?.referralDiscount ??
+            refObj?.discount ??
+            order?.couponDiscount ??
+            order?.promotionDiscount ??
+            order?.discountAmount ??
+            order?.discount ??
+            0
+        );
+        const loyaltyDisc = Number(
+          order?.loyaltyDiscount ??
+            order?.loyaltyPointsDiscount ??
+            order?.loyalty?.discount ??
+            0
+        );
+        const creditDisc = Number(
+          order?.creditDiscount ??
+            order?.creditPointsDiscount ??
+            order?.credit?.discount ??
+            0
+        );
+        const badgeDisc = Number(
+          order?.badgeOfferApplied?.discountInr ?? order?.badgeDiscount ?? 0
+        );
+
+        const isReferralInCoupon = /^RF-\d+$/i.test(String(couponLabel || "").trim());
+        const effectiveRefCode = refCode || (isReferralInCoupon ? couponLabel : "");
+        const effectiveCouponCode = isReferralInCoupon ? "" : couponLabel;
+
+        // If backend put loyalty/credit/badge amount into generic `discount` instead of separate fields:
+        const genericOnlyFromLoyalty =
+          promoDiscount > 0 && loyaltyDisc === 0 && loyaltyPts > 0 && !effectiveRefCode && !effectiveCouponCode;
+        const genericOnlyFromCredit =
+          promoDiscount > 0 && creditDisc === 0 && creditPts > 0 && !effectiveRefCode && !effectiveCouponCode && !genericOnlyFromLoyalty;
+        const genericOnlyFromBadge =
+          promoDiscount > 0 && badgeDisc === 0 && Boolean(order?.badgeOfferApplied?.title) && !effectiveRefCode && !effectiveCouponCode && !genericOnlyFromLoyalty && !genericOnlyFromCredit;
+
+        const effectivePromoDiscount =
+          genericOnlyFromLoyalty || genericOnlyFromCredit || genericOnlyFromBadge ? 0 : promoDiscount;
+        const effectiveLoyaltyDisc = genericOnlyFromLoyalty ? promoDiscount : loyaltyDisc;
+        const effectiveCreditDisc = genericOnlyFromCredit ? promoDiscount : creditDisc;
+        const effectiveBadgeDisc = genericOnlyFromBadge ? promoDiscount : badgeDisc;
+
+        const hasExtraDiscount =
+          effectivePromoDiscount > 0 ||
+          effectiveLoyaltyDisc > 0 ||
+          effectiveCreditDisc > 0 ||
+          effectiveBadgeDisc > 0;
+
+        const discountKind = String(
+          order?.discountSource || order?.discountType || order?.promotion?.kind || ""
+        ).toLowerCase();
+
+        const promoLabel = effectiveRefCode
+          ? `Referral Discount (${effectiveRefCode})`
+          : effectiveCouponCode
+            ? `Coupon Discount (${effectiveCouponCode})`
+            : discountKind.includes("referral")
+              ? "Referral Discount"
+              : discountKind.includes("coupon") || discountKind.includes("promo")
+                ? "Coupon Discount"
+                : discountKind.includes("loyalty")
+                  ? "Loyalty Points"
+                  : discountKind.includes("credit")
+                    ? "Credit Points"
+                    : "Discount";
+
+        const totalsCells = [
           { label: "Subtotal", value: fmt(order.subtotal) },
+          ...(effectivePromoDiscount > 0
+            ? [
+                {
+                  label: promoLabel,
+                  value: `−${fmt(effectivePromoDiscount)}`,
+                  green: true,
+                },
+              ]
+            : []),
+          ...(effectiveLoyaltyDisc > 0
+            ? [
+                {
+                  label: loyaltyPts > 0 ? `Loyalty Points (${loyaltyPts} pts)` : "Loyalty Points",
+                  value: `−${fmt(effectiveLoyaltyDisc)}`,
+                  green: true,
+                },
+              ]
+            : []),
+          ...(effectiveCreditDisc > 0
+            ? [
+                {
+                  label: creditPts > 0 ? `Credit Points (${creditPts} pts)` : "Credit Points",
+                  value: `−${fmt(effectiveCreditDisc)}`,
+                  green: true,
+                },
+              ]
+            : []),
+          ...(effectiveBadgeDisc > 0 && effectivePromoDiscount === 0
+            ? [
+                {
+                  label: order?.badgeOfferApplied?.title
+                    ? `Badge Offer (${order.badgeOfferApplied.title})`
+                    : "Badge Offer",
+                  value: `−${fmt(effectiveBadgeDisc)}`,
+                  green: true,
+                },
+              ]
+            : []),
           {
             label: "Delivery",
             value: (() => {
@@ -690,39 +821,50 @@ const OrderDetail = ({ orderId, onBack }) => {
               },
             ];
           })(),
-        ].map(({ label, value, bold, wide }) => (
-          <div key={label} className={`min-w-0 ${wide ? "col-span-2 lg:col-span-2" : ""}`}>
+        ];
 
-            <p
-              className="
-                text-[10px]
-                font-black
-                uppercase
-                tracking-widest
-                text-gray-400
-              "
-            >
-              {label}
-            </p>
+        return (
+          <div
+            className={`grid grid-cols-2 ${
+              hasExtraDiscount ? "lg:grid-cols-5" : "lg:grid-cols-4"
+            } gap-4 pt-4 border-t border-gray-100`}
+          >
+            {totalsCells.map(({ label, value, bold, wide, green }) => (
+              <div key={label} className={`min-w-0 ${wide ? "col-span-2 lg:col-span-2" : ""}`}>
+                <p
+                  className="
+                    text-[10px]
+                    font-black
+                    uppercase
+                    tracking-widest
+                    text-gray-400
+                  "
+                >
+                  {label}
+                </p>
 
-            <p
-              className={`
-                mt-1
-                break-words
-                ${
-                  wide
-                    ? "text-[11px] sm:text-xs font-semibold text-amber-800 leading-snug"
-                    : bold
-                      ? "text-xs sm:text-sm font-black text-gray-900"
-                      : "text-xs sm:text-sm font-bold text-gray-700"
-                }
-              `}
-            >
-              {value}
-            </p>
+                <p
+                  className={`
+                    mt-1
+                    break-words
+                    ${
+                      wide
+                        ? "text-[11px] sm:text-xs font-semibold text-amber-800 leading-snug"
+                        : green
+                          ? "text-xs sm:text-sm font-bold text-emerald-700"
+                          : bold
+                            ? "text-xs sm:text-sm font-black text-gray-900"
+                            : "text-xs sm:text-sm font-bold text-gray-700"
+                    }
+                  `}
+                >
+                  {value}
+                </p>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        );
+      })()}
 
       {(paymentStatusLower === "refunded" ||
         paymentStatusLower === "partially_refunded" ||
