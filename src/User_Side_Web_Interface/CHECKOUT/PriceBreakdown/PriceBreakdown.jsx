@@ -57,7 +57,11 @@ const PriceBreakdown = ({
   } = quote;
 
   const loyaltyPointsDiscount = Number(quoteLoyaltyDiscount ?? legacyLoyaltyDiscount ?? 0);
-  const activePromoLabel = couponApplied || referralApplied || appliedReferralCode;
+  const referralLabel =
+    typeof referralApplied === "object" && referralApplied !== null
+      ? referralApplied.code
+      : referralApplied;
+  const activePromoLabel = couponApplied || referralLabel || appliedReferralCode;
   const badgeDiscountInr = Number(badgeOfferApplied?.discountInr ?? 0);
   const badgeBonusPts = Number(badgeOfferApplied?.bonusPoints ?? 0);
 
@@ -136,7 +140,11 @@ const PriceBreakdown = ({
                   badgeDiscountInr > 0 ? (
                     <span className="text-green-600">− {fmt(badgeDiscountInr)}</span>
                   ) : badgeOfferApplied.giftSnapshot ? (
-                    <span className="text-green-600">Free Gift (₹0)</span>
+                    <span className="text-green-600">
+                      {badgeOfferApplied.giftSnapshot.giftTitle
+                        ? `Free Gift: ${badgeOfferApplied.giftSnapshot.giftTitle} (₹0)`
+                        : "Free Gift (₹0)"}
+                    </span>
                   ) : badgeOfferApplied.freeShippingInr > 0 ? (
                     <span className="text-green-600">Free Shipping</span>
                   ) : badgeBonusPts > 0 ? (

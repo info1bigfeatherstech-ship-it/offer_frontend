@@ -587,13 +587,24 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
       return undefined;
     }
     let cancelled = false;
-    getMyLoyaltyBadge()
-      .then((res) => {
-        if (!cancelled) setCurrentBadge(res?.currentBadge || null);
-      })
-      .catch(() => {});
+    const loadBadge = () => {
+      getMyLoyaltyBadge()
+        .then((res) => {
+          if (!cancelled) setCurrentBadge(res?.currentBadge || null);
+        })
+        .catch(() => {});
+    };
+    loadBadge();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadBadge();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [isLoggedIn]);
 

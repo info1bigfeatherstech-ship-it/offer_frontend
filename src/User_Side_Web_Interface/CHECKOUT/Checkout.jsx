@@ -1053,6 +1053,7 @@ const Checkout = () => {
   const [couponInput, setCouponInput] = useState("");
   const [showCouponsList, setShowCouponsList] = useState(false);
   const [isCouponManuallyApplied, setIsCouponManuallyApplied] = useState(false);
+  const [appliedReferralInfo, setAppliedReferralInfo] = useState(null);
   const [showPrepaidSavingsPopup, setShowPrepaidSavingsPopup] = useState(false);
   const [codVsOnlineSavings, setCodVsOnlineSavings] = useState(0);
   // Payment state machine
@@ -1823,8 +1824,9 @@ const Checkout = () => {
       return;
     }
 
-    const applyValidatedCode = async (label) => {
+    const applyValidatedCode = async (label, referralMeta = null) => {
       setIsCouponManuallyApplied(true);
+      setAppliedReferralInfo(referralMeta);
       dispatch(setCouponCode(normalized));
       // 5-way exclusivity: clear badgeOfferId, loyaltyPointsToRedeem & creditPointsToRedeem
       setSelectedBadgeOfferId("");
@@ -1851,7 +1853,13 @@ const Checkout = () => {
         if (!res?.success || !res?.valid) {
           throw new Error(res?.message || "Invalid referral code");
         }
-        await applyValidatedCode("Referral code");
+        await applyValidatedCode("Referral code", {
+          code: res.code || normalized,
+          discount: Number(res.discount ?? 0),
+          discountType: res.discountType,
+          discountValue: res.discountValue,
+          message: res.message,
+        });
       } catch (err) {
         toast.error(
           err?.response?.data?.message || err?.message || "Referral code is not valid",
@@ -1865,14 +1873,20 @@ const Checkout = () => {
 
     try {
       await dispatch(validateCouponCode({ couponCode: normalized })).unwrap();
-      await applyValidatedCode("Coupon");
+      await applyValidatedCode("Coupon", null);
     } catch (couponErr) {
       // Fallback: check if user entered a custom referral code
       setReferralValidating(true);
       try {
         const res = await validateReferralCode({ code: normalized, useServercart: true });
         if (res?.success && res?.valid) {
-          await applyValidatedCode("Referral code");
+          await applyValidatedCode("Referral code", {
+            code: res.code || normalized,
+            discount: Number(res.discount ?? 0),
+            discountType: res.discountType,
+            discountValue: res.discountValue,
+            message: res.message,
+          });
           return;
         }
         toast.error(res?.message || couponErr?.message || "Code is not valid", { theme: "dark" });
@@ -1891,6 +1905,7 @@ const Checkout = () => {
   const handleRemoveCoupon = async () => {
     if (!selectedAddressId) return;
     setIsCouponManuallyApplied(false);
+    setAppliedReferralInfo(null);
     dispatch(setCouponCode(""));
     try {
       await requestQuote({ coupon: null, unwrap: true });
@@ -3102,9 +3117,44 @@ const Checkout = () => {
 
                 {quote?.couponApplied && quote?.promotionDiscount > 0 && (
                   <p className="text-[11px] font-bold" style={{ color: "#15803D" }}>
-                    {quote.couponApplied} applied You saved {fmt(quote.promotionDiscount)}
+                    {quote.couponApplied} applied — You saved {fmt(quote.promotionDiscount)}
                   </p>
                 )}
+
+                {(() => {
+                  if (quote?.couponApplied) return null;
+                  const refObj =
+                    quote?.referralApplied && typeof quote.referralApplied === "object"
+                      ? quote.referralApplied
+                      : null;
+                  const activeRefCode =
+                    refObj?.code ||
+                    (typeof quote?.referralApplied === "string" ? quote.referralApplied : "") ||
+                    (isCouponManuallyApplied && appliedReferralInfo?.code === couponCode
+                      ? appliedReferralInfo.code
+                      : "");
+                  const activeRefDiscount = Number(
+                    quote?.promotionDiscount ||
+                      refObj?.discount ||
+                      (activeRefCode && appliedReferralInfo?.code === activeRefCode
+                        ? appliedReferralInfo?.discount
+                        : 0) ||
+                      0
+                  );
+                  if (!activeRefCode || activeRefDiscount <= 0) return null;
+                  const pctBadge =
+                    appliedReferralInfo?.code === activeRefCode &&
+                    appliedReferralInfo?.discountType === "percentage" &&
+                    appliedReferralInfo?.discountValue
+                      ? ` (${appliedReferralInfo.discountValue}% off)`
+                      : "";
+                  return (
+                    <p className="text-[11px] font-bold" style={{ color: "#15803D" }}>
+                      {activeRefCode} applied — You saved {fmt(activeRefDiscount)}
+                      {pctBadge}
+                    </p>
+                  );
+                })()}
 
                 {/* {couponValidation.error?.message && (
                   <p className="text-[11px] font-bold" style={{ color: "#b91c1c" }}>
@@ -3178,39 +3228,70 @@ const Checkout = () => {
                     <div className="space-y-2">
                       {checkoutBadgeOffers.map((offer) => {
                         const isApplied = selectedBadgeOfferId === offer._id;
+                        const appliedSnapshot =
+                          isApplied && quote?.badgeOfferApplied?.offerId === offer._id
+                            ? quote.badgeOfferApplied.giftSnapshot
+                            : offer.giftSnapshot || offer.freeGift;
                         return (
                           <div
                             key={offer._id}
-                            className="flex items-center justify-between gap-3 p-2.5 rounded-xl border"
+                            className="p-2.5 rounded-xl border space-y-2"
                             style={{
                               borderColor: isApplied ? "#F7A221" : "#f0e8d8",
                               background: isApplied ? "#FFFBF4" : "#fff",
                             }}
                           >
-                            <div className="min-w-0">
-                              <p className="text-xs font-black text-gray-900 truncate">{offer.title}</p>
-                              {offer.description && (
-                                <p className="text-[10px] text-gray-500 truncate">{offer.description}</p>
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-xs font-black text-gray-900 truncate">{offer.title}</p>
+                                {offer.description && (
+                                  <p className="text-[10px] text-gray-500 truncate">{offer.description}</p>
+                                )}
+                              </div>
+                              {isApplied ? (
+                                <button
+                                  type="button"
+                                  onClick={handleRemoveBadgeOffer}
+                                  disabled={loading.quote || badgeValidating}
+                                  className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-green-700 text-white cursor-pointer shrink-0"
+                                >
+                                  Applied ✓ (Remove)
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleApplyBadgeOffer(offer._id)}
+                                  disabled={loading.quote || badgeValidating}
+                                  className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-black text-[#F7A221] cursor-pointer shrink-0 disabled:opacity-50"
+                                >
+                                  {badgeValidating ? "Applying..." : "Apply"}
+                                </button>
                               )}
                             </div>
-                            {isApplied ? (
-                              <button
-                                type="button"
-                                onClick={handleRemoveBadgeOffer}
-                                disabled={loading.quote || badgeValidating}
-                                className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-green-700 text-white cursor-pointer shrink-0"
-                              >
-                                Applied ✓ (Remove)
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleApplyBadgeOffer(offer._id)}
-                                disabled={loading.quote || badgeValidating}
-                                className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-black text-[#F7A221] cursor-pointer shrink-0 disabled:opacity-50"
-                              >
-                                {badgeValidating ? "Applying..." : "Apply"}
-                              </button>
+
+                            {isApplied && appliedSnapshot && (
+                              <div className="flex items-center gap-2.5 p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+                                {appliedSnapshot.giftImageUrl && (
+                                  <img
+                                    src={appliedSnapshot.giftImageUrl}
+                                    alt={appliedSnapshot.giftTitle || "Free gift"}
+                                    className="w-10 h-10 rounded-md object-cover border border-emerald-200 shrink-0 bg-white"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <span className="inline-block text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-700 text-white">
+                                    Free Gift Added (₹0)
+                                  </span>
+                                  <p className="text-xs font-bold text-gray-900 truncate mt-0.5">
+                                    {appliedSnapshot.giftTitle || "Complimentary Gift"}
+                                  </p>
+                                  {appliedSnapshot.giftDescription && (
+                                    <p className="text-[10px] text-gray-600 line-clamp-2">
+                                      {appliedSnapshot.giftDescription}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
                             )}
                           </div>
                         );

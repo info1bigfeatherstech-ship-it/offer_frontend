@@ -90,6 +90,7 @@ const toDateInput = (iso) => (iso ? String(iso).slice(0, 10) : "");
 const LoyaltyBadgesDashboard = () => {
   const [storefront, setStorefront] = useState("ecomm");
   const [activeSubTab, setActiveSubTab] = useState("tiers");
+  const [giftImageError, setGiftImageError] = useState(false);
 
   // Settings
   const [settings, setSettings] = useState({
@@ -947,9 +948,38 @@ const LoyaltyBadgesDashboard = () => {
                     </label>
                     <input
                       value={offerForm.giftImageUrl}
-                      onChange={(e) => setOfferForm((f) => ({ ...f, giftImageUrl: e.target.value }))}
+                      onChange={(e) => {
+                        setGiftImageError(false);
+                        setOfferForm((f) => ({ ...f, giftImageUrl: e.target.value }));
+                      }}
+                      placeholder="https://..."
                       className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
                     />
+                    {offerForm.giftImageUrl?.trim() && (
+                      <div className="mt-2 flex items-center gap-2.5 p-2 rounded-xl border border-gray-200 bg-white">
+                        {!giftImageError ? (
+                          <img
+                            src={offerForm.giftImageUrl.trim()}
+                            alt={offerForm.giftTitle || "Gift preview"}
+                            onLoad={() => setGiftImageError(false)}
+                            onError={() => setGiftImageError(true)}
+                            className="w-12 h-12 rounded-lg object-cover border border-gray-200 shrink-0 bg-gray-50"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-lg border border-rose-200 bg-rose-50 flex items-center justify-center text-[10px] font-bold text-rose-600 shrink-0">
+                            Error
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold text-gray-700">
+                            {giftImageError ? "Could not load image from this URL" : "Image Preview"}
+                          </p>
+                          <p className="text-[10px] text-gray-400 truncate">
+                            {offerForm.giftTitle?.trim() || "Free gift thumbnail"}
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
