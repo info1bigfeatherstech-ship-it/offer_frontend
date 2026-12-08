@@ -1,7 +1,12 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 
-export function LabelSourcePickerModal({ onChoose }) {
+/**
+ * @param {{ onChoose: (value: 'custom'|'provider'|null) => void, defaultSource?: 'custom'|'provider' }} props
+ */
+export function LabelSourcePickerModal({ onChoose, defaultSource = "custom" }) {
+  const preferCustom = defaultSource !== "provider";
+
   return (
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4"
@@ -19,7 +24,8 @@ export function LabelSourcePickerModal({ onChoose }) {
           Shipping label source
         </h3>
         <p className="mt-2 mb-4 text-sm text-slate-600">
-          Custom uses your branded 4×6 layout. Provider is the courier&apos;s original label file.
+          <strong>Custom</strong> is the default branded 4×6 layout.{" "}
+          <strong>Default (provider)</strong> downloads the courier&apos;s original label file.
         </p>
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <button
@@ -32,14 +38,23 @@ export function LabelSourcePickerModal({ onChoose }) {
           <button
             type="button"
             onClick={() => onChoose("provider")}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className={
+              preferCustom
+                ? "rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                : "rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            }
           >
-            Provider (courier)
+            Default (provider)
           </button>
           <button
             type="button"
             onClick={() => onChoose("custom")}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            className={
+              preferCustom
+                ? "rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                : "rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            }
+            autoFocus={preferCustom}
           >
             Custom (branded 4×6)
           </button>
@@ -50,9 +65,12 @@ export function LabelSourcePickerModal({ onChoose }) {
 }
 
 /**
+ * @param {{ defaultSource?: 'custom'|'provider' }} [options]
  * @returns {Promise<'custom'|'provider'|null>}
  */
-export function chooseLabelSource() {
+export function chooseLabelSource(options = {}) {
+  const defaultSource = options.defaultSource === "provider" ? "provider" : "custom";
+
   return new Promise((resolve) => {
     const host = document.createElement("div");
     host.setAttribute("data-label-source-picker", "1");
@@ -65,6 +83,8 @@ export function chooseLabelSource() {
     };
 
     const root = createRoot(host);
-    root.render(<LabelSourcePickerModal onChoose={finish} />);
+    root.render(
+      <LabelSourcePickerModal onChoose={finish} defaultSource={defaultSource} />
+    );
   });
 }

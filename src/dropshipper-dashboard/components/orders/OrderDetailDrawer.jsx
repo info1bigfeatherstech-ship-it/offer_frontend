@@ -7,6 +7,7 @@ import {
   downloadOrderCSV,
   downloadProductImage,
 } from "../../utils/exportUtils";
+import { ordersService } from "../../services/ordersService";
 import { useStore } from "../../store/useStore";
 import {
   FileText,
@@ -22,17 +23,25 @@ import {
   AlertOctagon,
   Copy,
   Check,
+  Tag,
+  Loader2,
 } from "lucide-react";
 const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
   const { addToast } = useStore();
   const [copiedId, setCopiedId] = useState(false);
   const [isZoomingImage, setIsZoomingImage] = useState(false);
+  const [labelBusy, setLabelBusy] = useState(false);
   const lastOrderRef = useRef(propOrder);
   if (propOrder) {
     lastOrderRef.current = propOrder;
   }
   const order = propOrder || lastOrderRef.current;
   if (!order) return null;
+
+  const labelAvailable = Boolean(
+    order.labelAvailable || order.awbCode || order.trackingNumber
+  );
+
   const handleCopyOrderNumber = () => {
     navigator.clipboard.writeText(order.orderNumber);
     setCopiedId(true);
@@ -73,6 +82,33 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
         title: "Download Failed",
         message: "Could not generate CSV file.",
       });
+    }
+  };
+  const handleDownloadShippingLabel = async () => {
+    if (!labelAvailable) {
+      addToast({
+        type: "info",
+        title: "Label not ready",
+        message: "Shipping label is available after admin assigns an AWB.",
+      });
+      return;
+    }
+    setLabelBusy(true);
+    try {
+      await ordersService.downloadShippingLabel(order.orderNumber || order.id);
+      addToast({
+        type: "success",
+        title: "Shipping label downloaded",
+        message: `Custom label saved for ${order.orderNumber}.`,
+      });
+    } catch (err) {
+      addToast({
+        type: "error",
+        title: "Label download failed",
+        message: err?.message || "Could not download shipping label.",
+      });
+    } finally {
+      setLabelBusy(false);
     }
   };
   const handleDownloadImage = async () => {
@@ -486,22 +522,56 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
         )}
 
         {/* Download Actions */}
-        <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row gap-3">
+        <div className="pt-2 border-t border-slate-200 space-y-3">
           <button
-            onClick={handleDownloadPDF}
-            className="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold shadow-soft flex items-center justify-center gap-2 text-xs transition-colors"
+            type="button"
+            onClick={handleDownloadShippingLabel}
+            disabled={labelBusy || !labelAvailable}
+            title={
+              labelAvailable
+                ? "Download custom branded shipping label"
+                : "Available after AWB is assigned by admin"
+            }
+            className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-black active:bg-black/90 text-white font-semibold shadow-soft flex items-center justify-center gap-2 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <FileText className="w-4 h-4" />
-            <span>Download PDF Details</span>
+            {labelBusy ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Tag className="w-4 h-4" />
+            )}
+            <span>
+              {labelBusy
+                ? "Preparing label…"
+                : labelAvailable
+                  ? "Download Shipping Label"
+                  : "Shipping Label (AWB pending)"}
+            </span>
           </button>
+          {!labelAvailable ? (
+            <p className="text-[11px] text-slate-500 -mt-1">
+              Custom shipping label unlocks once admin ships the order and an AWB is assigned.
+            </p>
+          ) : null}
 
-          <button
-            onClick={handleDownloadCSV}
-            className="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold flex items-center justify-center gap-2 text-xs transition-colors"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            <span>Export CSV</span>
-          </button>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              type="button"
+              onClick={handleDownloadPDF}
+              className="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold shadow-soft flex items-center justify-center gap-2 text-xs transition-colors"
+            >
+              <FileText className="w-4 h-4" />
+              <span>Download PDF Details</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadCSV}
+              className="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold flex items-center justify-center gap-2 text-xs transition-colors"
+            >
+              <Download className="w-4 h-4 text-slate-500" />
+              <span>Export CSV</span>
+            </button>
+          </div>
         </div>
       </div>
     </Drawer>

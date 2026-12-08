@@ -246,7 +246,7 @@ async function executeAction(key, ctx) {
       );
       return;
     case "downloadLabel": {
-      const labelSource = await chooseLabelSource();
+      const labelSource = await chooseLabelSource({ defaultSource: "custom" });
       if (!labelSource) return;
       const safeId = String(id).replace(/[^\w.-]+/g, "_").slice(0, 80);
       const defaultName =

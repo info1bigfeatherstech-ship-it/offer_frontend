@@ -731,7 +731,7 @@ export default function AdminOrderDetailView({
 
   const openShippingLabelInNewTab = useCallback(async () => {
     if (!orderId) return;
-    const labelSource = await chooseLabelSource();
+    const labelSource = await chooseLabelSource({ defaultSource: "custom" });
     if (!labelSource) return;
     setActionMsg(null);
     setLabelDownloadBusy(true);
@@ -764,7 +764,7 @@ export default function AdminOrderDetailView({
 
   const downloadShippingLabelFile = useCallback(async () => {
     if (!orderId) return;
-    const labelSource = await chooseLabelSource();
+    const labelSource = await chooseLabelSource({ defaultSource: "custom" });
     if (!labelSource) return;
     setActionMsg(null);
     setLabelDownloadBusy(true);

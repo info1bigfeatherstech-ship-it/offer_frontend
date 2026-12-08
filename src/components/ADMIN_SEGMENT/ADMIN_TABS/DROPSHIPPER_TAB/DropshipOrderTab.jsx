@@ -33,8 +33,9 @@ export default function DropshipOrderTab() {
           </p>
           <p className="mt-0.5 text-xs text-amber-800/90">
             Scoped with <span className="font-mono">x-storefront: dropship</span>.
-            Ecomm and wholesale orders stay on the main Orders tab. Paid dropship
-            orders stay Pending until you confirm — same as the approval queue.
+            Same confirm / ship / label ops as Standard. Labels default to your
+            dropship custom 4×6 layout (provider label still available). Paid
+            dropship orders stay Pending until you confirm.
           </p>
         </div>
         <OrderTab key="dropship-orders" />

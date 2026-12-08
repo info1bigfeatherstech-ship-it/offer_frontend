@@ -323,3 +323,9 @@ export async function getDropshipperAccount(id) {
   );
   return res.data;
 }
+
+/** Per-partner order & sales analytics (storefront=dropship only). */
+export async function getDropshipperAnalytics(params = {}) {
+  const res = await axiosInstance.get(`${BASE}/analytics`, adminRequest({ params }));
+  return res.data;
+}

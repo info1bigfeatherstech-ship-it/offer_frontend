@@ -112,6 +112,14 @@ function normalizeBackendOrder(raw) {
     { status: "created", label: "Order Placed", timestamp: raw.createdAt || (/* @__PURE__ */ new Date()).toISOString() },
     { status, label: status === "pending" ? "Pending Approval" : "Status Updated", timestamp: raw.updatedAt || (/* @__PURE__ */ new Date()).toISOString() }
   ];
+  const shipment = raw.shipmentInfo || {};
+  const awbCode = String(
+    shipment.awbCode ||
+      shipment.trackingNumber ||
+      raw.trackingNumber ||
+      snap.trackingNumber ||
+      ""
+  ).trim();
   return {
     id: orderId,
     orderNumber: orderId,
@@ -122,15 +130,18 @@ function normalizeBackendOrder(raw) {
     status,
     adminNote: raw.adminNote || raw.rejectionReason || void 0,
     rejectionReason: status === "rejected" ? raw.rejectionReason || raw.adminNote : void 0,
-    trackingNumber: raw.trackingNumber || snap.trackingNumber || void 0,
-    shippingCarrier: snap.courierName || void 0,
+    trackingNumber: awbCode || void 0,
+    awbCode: awbCode || void 0,
+    labelAvailable: Boolean(awbCode),
+    shippingCarrier: shipment.courier || snap.courierName || void 0,
     shippingCharges: Number(raw.deliveryCharges || 0),
     totalAmount: Number(raw.totalAmount ?? Number(raw.subtotal || 0) + Number(raw.deliveryCharges || 0)),
     subtotal: Number(raw.subtotal || 0),
     shippingPaymentMode: raw.paymentMethod === "cod" ? "cod" : "prepaid",
     estimatedDeliveryDays: snap.estimatedDays || void 0,
     warehousePincode: raw.warehousePincode || void 0,
-    shippingProvider: snap.provider || snap.shippingProvider || "shipmozo",
+    shippingProvider:
+      raw.shippingProvider || snap.provider || snap.shippingProvider || "shipmozo",
     notes: raw.notes || meta.notes || void 0,
     createdAt: raw.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
     updatedAt: raw.updatedAt || (/* @__PURE__ */ new Date()).toISOString(),
@@ -277,6 +288,51 @@ const ordersService = {
     }
     const found = useStore.getState().orders?.find((o) => o.id === orderId || o.orderNumber === orderId);
     return found ? { ...found } : null;
+  },
+
+  /**
+   * GET /api/dropshipper/orders/:orderId/shipping-label
+   * Custom branded 4×6 PDF — requires AWB on the order.
+   */
+  async downloadShippingLabel(orderId) {
+    const id = encodeURIComponent(String(orderId || "").trim());
+    if (!id) throw new Error("Order ID is required");
+
+    let res = await apiFetch(`/api/dropshipper/orders/${id}/shipping-label`, {
+      headers: { Accept: "application/pdf" }
+    });
+    if (!res.ok && res.status !== 401) {
+      res = await apiFetch(`/dropshipper/orders/${id}/shipping-label`, {
+        headers: { Accept: "application/pdf" }
+      });
+    }
+    if (!res.ok) {
+      let message = "Could not download shipping label.";
+      try {
+        const err = await res.json();
+        if (err?.message) message = err.message;
+      } catch {
+        /* non-JSON error body */
+      }
+      const error = new Error(message);
+      error.status = res.status;
+      error.code = res.status === 400 ? "AWB_REQUIRED" : "LABEL_DOWNLOAD_FAILED";
+      throw error;
+    }
+
+    const blob = await res.blob();
+    if (!(blob instanceof Blob) || blob.size < 80) {
+      throw new Error("Shipping label file was empty.");
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Shipping-label-${String(orderId).replace(/[^\w.-]+/g, "_").slice(0, 80)}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return true;
   }
 };
 export {

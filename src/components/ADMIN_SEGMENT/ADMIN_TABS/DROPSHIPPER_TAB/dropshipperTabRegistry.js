@@ -4,6 +4,7 @@ const DropshipperSettingsTab = lazy(() => import("./DropshipperSettingsTab"));
 const RequestsTab = lazy(() => import("./RequestsTab"));
 const AccountsTab = lazy(() => import("./AccountsTab"));
 const DropshipOrderTab = lazy(() => import("./DropshipOrderTab"));
+const DropshipAnalyticsTab = lazy(() => import("./DropshipAnalyticsTab"));
 
 export const DROPSHIPPER_TAB_REGISTRY = [
   {
@@ -29,5 +30,11 @@ export const DROPSHIPPER_TAB_REGISTRY = [
     label: "Orders",
     icon: "M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4H6zM3 6h18M16 10a4 4 0 01-8 0",
     component: DropshipOrderTab,
+  },
+  {
+    id: "analytics",
+    label: "Analytics",
+    icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z",
+    component: DropshipAnalyticsTab,
   },
 ];
