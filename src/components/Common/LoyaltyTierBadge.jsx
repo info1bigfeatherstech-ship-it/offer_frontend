@@ -61,19 +61,12 @@ const pickIconForBadge = (rawSlugOrName) => {
 };
 
 /**
- * Resolve customer loyalty badge metadata from live badge API or user object.
- * Returns null if the user has no badge unlocked.
+ * Resolve customer loyalty badge metadata strictly from the live badge API (`badge`).
+ * Returns null if the API has not returned an unlocked badge for this user.
  */
-export const resolveUserBadgeMeta = (user, badge = null) => {
-  const activeBadge = badge || user?.currentBadge || null;
-  const rawName =
-    activeBadge?.name ||
-    activeBadge?.slug ||
-    user?.loyaltyTier ||
-    user?.tier ||
-    user?.membershipTier ||
-    user?.badge ||
-    '';
+export const resolveUserBadgeMeta = (_user, badge = null) => {
+  if (!badge || typeof badge !== 'object') return null;
+  const rawName = badge.name || badge.slug || '';
 
   const trimmed = String(rawName).trim();
   if (!trimmed) return null;
@@ -81,14 +74,14 @@ export const resolveUserBadgeMeta = (user, badge = null) => {
   const normalized = trimmed.toLowerCase();
   const preset = TIER_CONFIG[normalized] || null;
   const customColor =
-    activeBadge?.badgeColor && parseHexRgb(activeBadge.badgeColor)
-      ? activeBadge.badgeColor.trim()
+    badge.badgeColor && parseHexRgb(badge.badgeColor)
+      ? badge.badgeColor.trim()
       : null;
 
   return {
-    label: activeBadge?.name || preset?.label || trimmed,
-    Icon: preset?.Icon || pickIconForBadge(activeBadge?.slug || trimmed),
-    iconUrl: activeBadge?.iconUrl ? String(activeBadge.iconUrl).trim() : '',
+    label: badge.name || preset?.label || trimmed,
+    Icon: preset?.Icon || pickIconForBadge(badge.slug || trimmed),
+    iconUrl: badge.iconUrl ? String(badge.iconUrl).trim() : '',
     badgeColor: customColor,
     preset,
   };

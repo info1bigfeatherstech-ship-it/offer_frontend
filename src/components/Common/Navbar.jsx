@@ -581,18 +581,28 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
 
   const [currentBadge, setCurrentBadge] = useState(null);
 
+  const currentUserId = user?._id || user?.id || null;
+
   useEffect(() => {
     if (!isLoggedIn) {
       setCurrentBadge(null);
       return undefined;
     }
     let cancelled = false;
+    setCurrentBadge(null);
     const loadBadge = () => {
       getMyLoyaltyBadge()
         .then((res) => {
-          if (!cancelled) setCurrentBadge(res?.currentBadge || null);
+          if (cancelled) return;
+          if (res?.settings?.enabled === false) {
+            setCurrentBadge(null);
+            return;
+          }
+          setCurrentBadge(res?.currentBadge || null);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setCurrentBadge(null);
+        });
     };
     loadBadge();
 
@@ -606,7 +616,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
       cancelled = true;
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [isLoggedIn]);
+  }, [isLoggedIn, currentUserId]);
 
   const activeCategories = allCategories.filter(cat => cat.status === 'active');
   const half = Math.ceil(activeCategories.length / 2);
