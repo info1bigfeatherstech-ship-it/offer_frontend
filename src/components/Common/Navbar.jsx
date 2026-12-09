@@ -529,17 +529,40 @@ const ImageIcon = ({ src, alt, className = "w-10 h-10", animation = "animate-bou
   />
 );
 
-const NavLogo = ({ className }) => (
-  <video
-    src={navLogo}
-    autoPlay
-    loop
-    muted
-    playsInline
-    aria-label="Offer Wale Baba"
-    className={`mix-blend-multiply brightness-[1.03] contrast-[1.03] ${className}`}
-  />
-);
+const NavLogo = ({ className }) => {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.muted = true;
+    el.defaultMuted = true;
+    if (el.paused) {
+      el.play().catch(() => {});
+    }
+  }, []);
+
+  return (
+    <video
+      ref={videoRef}
+      src={navLogo}
+      autoPlay
+      loop
+      muted
+      playsInline
+      preload="auto"
+      onCanPlay={(e) => {
+        const el = e.currentTarget;
+        el.muted = true;
+        if (el.paused) {
+          el.play().catch(() => {});
+        }
+      }}
+      aria-label="Offer Wale Baba"
+      className={`mix-blend-multiply brightness-[1.03] contrast-[1.03] ${className}`}
+    />
+  );
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Navbar
@@ -867,7 +890,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                 onClick={handleHomeClick}
                 className="inline-flex h-[4.5rem] w-[4.5rem] sm:h-20 sm:w-20 md:h-[5.5rem] md:w-[5.5rem] shrink-0 items-center justify-center self-center"
               >
-                <NavLogo className="block max-h-full max-w-full h-auto w-auto object-contain object-center pointer-events-none" />
+                <NavLogo className="block h-full w-full object-contain object-center pointer-events-none" />
               </Link>
 
               {/* Search — phones: centered between logo and right actions */}
@@ -1185,7 +1208,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
               onClick={handleHomeClick}
               className="pointer-events-auto flex h-full w-[124px] xl:w-[160px] 2xl:w-[205px] shrink-0 items-center justify-center"
             >
-              <NavLogo className="block h-auto w-auto max-h-[96%] max-w-full -translate-y-1 object-contain object-center" />
+              <NavLogo className="block h-[96%] w-full -translate-y-1 object-contain object-center" />
             </Link>
           </div>
         </div>
