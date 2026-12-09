@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+=======
+import { useState, useEffect, useRef, useMemo } from "react";
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 import { useNavigate, useLocation } from "react-router-dom";
 import { useStore } from "../../store/useStore";
 import { formatCurrency } from "../../utils/formatters";
@@ -26,14 +30,19 @@ import {
   Search,
   Trash2,
   ShoppingBag,
+<<<<<<< HEAD
   PackageSearch,
   Loader2
+=======
+  PackageSearch
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { ServiceabilityQuotePicker } from "../shipping/ServiceabilityQuotePicker";
 import { DEFAULT_WAREHOUSE_PINCODE } from "../../services/serviceabilityService";
 import { ordersService } from "../../services/ordersService";
 import { productsService } from "../../services/productsService";
+<<<<<<< HEAD
 
 const ADDRESS_LINE_FIELD_MIN_LEN = 3;
 const ADDRESS_LINES_COMBINED_MIN_LEN = 10;
@@ -57,6 +66,8 @@ const CITY_STATE_FALLBACK = {
   noida: "Uttar Pradesh",
   chandigarh: "Chandigarh"
 };
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 import { openRazorpayCheckout } from "../../utils/razorpay";
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const CreateOrderForm = () => {
@@ -80,20 +91,28 @@ const CreateOrderForm = () => {
   const [customerPhone, setCustomerPhone] = useState("");
   const location = useLocation();
   const prefill = location.state || {};
+<<<<<<< HEAD
   const [addressLine1, setAddressLine1] = useState(
     () => prefill.prefillAddressLine1 || prefill.prefillBuilding || prefill.prefillAddress || ""
   );
   const [addressLine2, setAddressLine2] = useState(
     () => prefill.prefillAddressLine2 || prefill.prefillStreet || ""
   );
+=======
+  const [buildingNo, setBuildingNo] = useState(() => prefill.prefillBuilding || prefill.prefillAddress || "");
+  const [streetName, setStreetName] = useState(() => prefill.prefillStreet || "");
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const [landmark, setLandmark] = useState(() => prefill.prefillLandmark || "");
   const [city, setCity] = useState(() => prefill.prefillCity || "");
   const [state, setState] = useState(() => prefill.prefillState || "");
   const [postalCode, setPostalCode] = useState(() => prefill.prefillPincode || "");
   const [country, setCountry] = useState("India");
+<<<<<<< HEAD
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [stateLoading, setStateLoading] = useState(false);
   const cityLookupTimerRef = useRef(null);
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const [warehousePincode, setWarehousePincode] = useState(() => prefill.prefillWarehouse || DEFAULT_WAREHOUSE_PINCODE);
   const [selectedShippingPaymentMode, setSelectedShippingPaymentMode] = useState("prepaid");
   const [selectedShippingQuote, setSelectedShippingQuote] = useState(() => prefill.prefillSelectedQuote || null);
@@ -163,6 +182,7 @@ const CreateOrderForm = () => {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+<<<<<<< HEAD
   useEffect(() => {
     return () => {
       if (cityLookupTimerRef.current) clearTimeout(cityLookupTimerRef.current);
@@ -226,6 +246,8 @@ const CreateOrderForm = () => {
       void fetchPincodeDetails(cleaned);
     }
   };
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
@@ -348,6 +370,7 @@ const CreateOrderForm = () => {
     } else if (!/^[6-9]/.test(localDigits)) {
       errs.customerPhone = "Indian mobile number must start with 6, 7, 8, or 9.";
     }
+<<<<<<< HEAD
     const line1 = addressLine1.trim();
     const line2 = addressLine2.trim();
     const combinedNoSpace = (line1 + line2).replace(/\s/g, "");
@@ -382,6 +405,26 @@ const CreateOrderForm = () => {
       errs.postalCode = "Please enter a valid 6-digit Indian PIN code (e.g. 110001).";
     } else if (serviceabilityResponse && !serviceabilityResponse.isDeliverable) {
       errs.postalCode = "Destination PIN code is not serviceable by courier partners.";
+=======
+    if (!buildingNo.trim()) {
+      errs.buildingNo = "Flat / House / Building number is required.";
+    }
+    if (!streetName.trim()) {
+      errs.streetName = "Street number or road name is required.";
+    }
+    if (!city.trim()) {
+      errs.city = "City is required.";
+    }
+    if (!state.trim()) {
+      errs.state = "State / Province is required.";
+    }
+    if (!postalCode.trim()) {
+      errs.postalCode = "Postal / Pincode is required.";
+    } else if (!/^\d{6}$/.test(postalCode.trim())) {
+      errs.postalCode = "Please enter a valid 6-digit Indian delivery pincode (e.g. 110001).";
+    } else if (serviceabilityResponse && !serviceabilityResponse.isDeliverable) {
+      errs.postalCode = "Destination pincode is not serviceable by courier partners.";
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
     }
     if (!country.trim()) {
       errs.country = "Country is required.";
@@ -402,9 +445,15 @@ const CreateOrderForm = () => {
     setIsSubmitting(true);
     const finalShippingCharge = selectedShippingQuote ? selectedShippingQuote.deliveryCharges : 0;
     const cleanPhone = customerPhone.replace(/[^\d]/g, "").slice(-10);
+<<<<<<< HEAD
     const line1 = addressLine1.trim();
     const line2 = addressLine2.trim();
     const landmarkValue = landmark.trim() || void 0;
+=======
+    const line1Combined = [buildingNo.trim(), streetName.trim()].filter(Boolean).join(", ");
+    const addressLine1 = line1Combined.length >= 10 ? line1Combined : `${line1Combined}, ${city.trim()}`;
+    const addressLine2 = landmark.trim() || void 0;
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
     try {
       const orderPayload = {
         items: orderItems.map((item) => ({
@@ -418,14 +467,24 @@ const CreateOrderForm = () => {
           name: customerName.trim(),
           email: customerEmail.trim(),
           phone: cleanPhone,
+<<<<<<< HEAD
           landmark: landmarkValue,
           addressLine1: line1,
           addressLine2: line2,
+=======
+          houseNumber: buildingNo.trim(),
+          building: buildingNo.trim() || void 0,
+          area: streetName.trim(),
+          landmark: landmark.trim() || void 0,
+          addressLine1,
+          addressLine2,
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
           city: city.trim(),
           state: state.trim(),
           postalCode: postalCode.trim(),
           country: country.trim() || "India"
         },
+<<<<<<< HEAD
         addressLine1: line1,
         addressLine2: line2,
         address: {
@@ -434,6 +493,19 @@ const CreateOrderForm = () => {
           landmark: landmarkValue,
           addressLine1: line1,
           addressLine2: line2,
+=======
+        addressLine1,
+        addressLine2,
+        address: {
+          fullName: customerName.trim(),
+          phone: cleanPhone,
+          houseNumber: buildingNo.trim(),
+          building: buildingNo.trim() || void 0,
+          area: streetName.trim(),
+          landmark: landmark.trim() || void 0,
+          addressLine1,
+          addressLine2,
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
           city: city.trim(),
           state: state.trim(),
           postalCode: postalCode.trim(),
@@ -442,11 +514,21 @@ const CreateOrderForm = () => {
         shippingAddress: {
           fullName: customerName.trim(),
           phone: cleanPhone,
+<<<<<<< HEAD
           landmark: landmarkValue,
           addressLine1: line1,
           addressLine2: line2,
           line1,
           line2,
+=======
+          houseNumber: buildingNo.trim(),
+          area: streetName.trim(),
+          landmark: landmark.trim() || void 0,
+          addressLine1,
+          addressLine2,
+          line1: addressLine1,
+          line2: addressLine2,
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
           city: city.trim(),
           state: state.trim(),
           postalCode: postalCode.trim(),
@@ -499,8 +581,13 @@ const CreateOrderForm = () => {
                   phone: cleanPhone
                 },
                 shippingAddress: {
+<<<<<<< HEAD
                   line1,
                   line2,
+=======
+                  line1: [buildingNo.trim(), streetName.trim()].filter(Boolean).join(", "),
+                  line2: landmark.trim() || void 0,
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                   city: city.trim(),
                   state: state.trim(),
                   postalCode: postalCode.trim(),
@@ -1117,12 +1204,17 @@ const CreateOrderForm = () => {
                   Shipping Destination
                 </h3>
                 <p className="text-xs text-slate-400">
+<<<<<<< HEAD
                   Same format as customer checkout — Line 1 (house/building), Line 2 (street/area)
+=======
+                  Complete delivery address for customs and courier label generation
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+<<<<<<< HEAD
               <FormItem className="sm:col-span-4">
                 <FormLabel>PIN Code *</FormLabel>
                 <FormControl>
@@ -1168,10 +1260,85 @@ const CreateOrderForm = () => {
                     }}
                     className={errors.city ? "border-rose-500" : ""}
                   />
+=======
+              {
+    /* Building / House / Flat No */
+  }
+              <FormItem className="sm:col-span-6">
+                <FormLabel>Building No. / House / Flat No. *</FormLabel>
+                <FormControl>
+                  <Input
+    type="text"
+    placeholder="e.g. Flat 402, Building 3B, Sunshine Apts"
+    value={buildingNo}
+    onChange={(e) => {
+      setBuildingNo(e.target.value);
+      if (errors.buildingNo) {
+        setErrors((prev) => ({ ...prev, buildingNo: void 0 }));
+      }
+    }}
+    className={errors.buildingNo ? "border-rose-500" : ""}
+  />
+                </FormControl>
+                {errors.buildingNo && <FormMessage>{errors.buildingNo}</FormMessage>}
+              </FormItem>
+
+              {
+    /* Street Number / Road / Area */
+  }
+              <FormItem className="sm:col-span-6">
+                <FormLabel>Street Number / Road / Area *</FormLabel>
+                <FormControl>
+                  <Input
+    type="text"
+    placeholder="e.g. Street No. 5, MG Road, Sector 14"
+    value={streetName}
+    onChange={(e) => {
+      setStreetName(e.target.value);
+      if (errors.streetName) {
+        setErrors((prev) => ({ ...prev, streetName: void 0 }));
+      }
+    }}
+    className={errors.streetName ? "border-rose-500" : ""}
+  />
+                </FormControl>
+                {errors.streetName && <FormMessage>{errors.streetName}</FormMessage>}
+              </FormItem>
+
+              {
+    /* Landmark (Optional) */
+  }
+              <FormItem className="sm:col-span-12">
+                <FormLabel>Nearby Landmark (Optional)</FormLabel>
+                <FormControl>
+                  <Input
+    type="text"
+    placeholder="e.g. Near City Hospital, Opposite Metro Pillar 120"
+    value={landmark}
+    onChange={(e) => setLandmark(e.target.value)}
+  />
+                </FormControl>
+              </FormItem>
+
+              {
+    /* City */
+  }
+              <FormItem className="sm:col-span-4">
+                <FormLabel>City *</FormLabel>
+                <FormControl>
+                  <Input
+    type="text"
+    placeholder="City"
+    value={city}
+    onChange={(e) => setCity(e.target.value)}
+    className={errors.city ? "border-rose-500" : ""}
+  />
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                 </FormControl>
                 {errors.city && <FormMessage>{errors.city}</FormMessage>}
               </FormItem>
 
+<<<<<<< HEAD
               <FormItem className="sm:col-span-4">
                 <FormLabel>State *</FormLabel>
                 <FormControl>
@@ -1190,10 +1357,26 @@ const CreateOrderForm = () => {
                       <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-slate-400" />
                     )}
                   </div>
+=======
+              {
+    /* State */
+  }
+              <FormItem className="sm:col-span-4">
+                <FormLabel>State / Province *</FormLabel>
+                <FormControl>
+                  <Input
+    type="text"
+    placeholder="State / Province"
+    value={state}
+    onChange={(e) => setState(e.target.value)}
+    className={errors.state ? "border-rose-500" : ""}
+  />
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                 </FormControl>
                 {errors.state && <FormMessage>{errors.state}</FormMessage>}
               </FormItem>
 
+<<<<<<< HEAD
               <FormItem className="sm:col-span-12">
                 <FormLabel>Address Line 1 *</FormLabel>
                 <FormControl>
@@ -1293,6 +1476,59 @@ const CreateOrderForm = () => {
                     }
                   }}
                 />
+=======
+              {
+    /* Postal Code */
+  }
+              <FormItem className="sm:col-span-4">
+                <FormLabel>Zip / Postal Code *</FormLabel>
+                <FormControl>
+                  <Input
+    type="text"
+    placeholder="6-digit Pincode"
+    value={postalCode}
+    onChange={(e) => setPostalCode(e.target.value)}
+    className={errors.postalCode ? "border-rose-500" : ""}
+  />
+                </FormControl>
+                {errors.postalCode && <FormMessage>{errors.postalCode}</FormMessage>}
+              </FormItem>
+
+
+              {
+    /* Serviceability & Dual Quote Picker Sub-module */
+  }
+              <div className="sm:col-span-12 pt-3 border-t border-slate-100">
+                <ServiceabilityQuotePicker
+    customerPincode={postalCode}
+    onCustomerPincodeChange={(pin) => {
+      setPostalCode(pin);
+      if (errors.postalCode) {
+        setErrors((prev) => ({ ...prev, postalCode: void 0 }));
+      }
+    }}
+    warehousePincode={warehousePincode}
+    onWarehousePincodeChange={setWarehousePincode}
+    weightKg={computedWeightKg}
+    orderAmount={productSubtotal}
+    selectedPaymentMode={selectedShippingPaymentMode}
+    onSelectPaymentMode={(mode, quote) => {
+      setSelectedShippingPaymentMode(mode);
+      setSelectedShippingQuote(quote);
+    }}
+    onServiceabilityResult={(res) => {
+      setServiceabilityResponse(res);
+      if (res && !res.isDeliverable) {
+        setErrors((prev) => ({
+          ...prev,
+          postalCode: "Destination pincode is not serviceable by courier partners."
+        }));
+      } else {
+        setErrors((prev) => ({ ...prev, postalCode: void 0 }));
+      }
+    }}
+  />
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
               </div>
             </div>
           </Card>

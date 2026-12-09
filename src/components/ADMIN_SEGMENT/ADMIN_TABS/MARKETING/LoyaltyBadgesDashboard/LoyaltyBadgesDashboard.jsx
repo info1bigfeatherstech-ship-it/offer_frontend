@@ -90,7 +90,10 @@ const toDateInput = (iso) => (iso ? String(iso).slice(0, 10) : "");
 const LoyaltyBadgesDashboard = () => {
   const [storefront, setStorefront] = useState("ecomm");
   const [activeSubTab, setActiveSubTab] = useState("tiers");
+<<<<<<< HEAD
   const [giftImageError, setGiftImageError] = useState(false);
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 
   // Settings
   const [settings, setSettings] = useState({
@@ -948,6 +951,7 @@ const LoyaltyBadgesDashboard = () => {
                     </label>
                     <input
                       value={offerForm.giftImageUrl}
+<<<<<<< HEAD
                       onChange={(e) => {
                         setGiftImageError(false);
                         setOfferForm((f) => ({ ...f, giftImageUrl: e.target.value }));
@@ -980,6 +984,11 @@ const LoyaltyBadgesDashboard = () => {
                         </div>
                       </div>
                     )}
+=======
+                      onChange={(e) => setOfferForm((f) => ({ ...f, giftImageUrl: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs"
+                    />
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                   </div>
                 </div>
               )}

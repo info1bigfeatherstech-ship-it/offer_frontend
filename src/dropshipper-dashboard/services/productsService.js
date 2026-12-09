@@ -44,8 +44,13 @@ function normalizeProduct(raw) {
     raw.dropshipPrice ?? primaryVariant.dropshipPrice ?? raw.dropshipPriceMin ?? raw.dropshipPriceMax ?? raw.costEstimate ?? 0
   );
   const suggestedRetailPrice = Number(
+<<<<<<< HEAD
     raw.suggestedRetailPrice ?? primaryVariant.suggestedRetailPrice ?? 0
   ) || (dropshipPrice > 0 ? Math.round(dropshipPrice * 1.5) : 0);
+=======
+    raw.suggestedRetailPrice ?? primaryVariant.suggestedRetailPrice ?? (dropshipPrice > 0 ? Math.round(dropshipPrice * 1.5) : 0)
+  );
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const stock = Number(
     raw.stock ?? primaryVariant.quantity ?? primaryVariant.stock ?? (raw.trackInventory === false ? 999 : 0)
   );
@@ -115,11 +120,15 @@ function normalizeProduct(raw) {
     tags,
     rating: Number(raw.rating || 4.8),
     reviewCount: Number(raw.reviewCount || 18),
+<<<<<<< HEAD
     createdAt:
       raw.createdAt ||
       raw.updatedAt ||
       primaryVariant.createdAt ||
       (/* @__PURE__ */ new Date()).toISOString()
+=======
+    createdAt: raw.createdAt || primaryVariant.createdAt || (/* @__PURE__ */ new Date()).toISOString()
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   };
 }
 const productsService = {
@@ -150,14 +159,20 @@ const productsService = {
     const primaryUrl = `/api/dropshipper/catalog/products?${queryString}`;
     const fallbackUrl = `/api/dropshipper/catalog/products?${queryString}`;
     let rawList = [];
+<<<<<<< HEAD
     let apiOk = false;
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
     try {
       let response = await apiFetch(primaryUrl);
       if (!response.ok) {
         response = await apiFetch(fallbackUrl);
       }
       if (response.ok) {
+<<<<<<< HEAD
         apiOk = true;
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
         const data = await response.json();
         rawList = Array.isArray(data) ? data : data.products || data.data || [];
       } else {
@@ -167,8 +182,12 @@ const productsService = {
       console.warn("Failed to fetch from backend catalog API:", err);
     }
     let items = rawList.map(normalizeProduct);
+<<<<<<< HEAD
     // Only use mocks when API is unreachable — empty catalog must stay empty
     if (items.length === 0 && !apiOk) {
+=======
+    if (items.length === 0) {
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
       items = mockProducts.map(normalizeProduct);
     }
     if (categoryParam && categoryParam !== "all" && !isObjectId) {

@@ -112,6 +112,7 @@ function normalizeBackendOrder(raw) {
     { status: "created", label: "Order Placed", timestamp: raw.createdAt || (/* @__PURE__ */ new Date()).toISOString() },
     { status, label: status === "pending" ? "Pending Approval" : "Status Updated", timestamp: raw.updatedAt || (/* @__PURE__ */ new Date()).toISOString() }
   ];
+<<<<<<< HEAD
   const shipment = raw.shipmentInfo || {};
   const awbCode = String(
     shipment.awbCode ||
@@ -120,6 +121,8 @@ function normalizeBackendOrder(raw) {
       snap.trackingNumber ||
       ""
   ).trim();
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   return {
     id: orderId,
     orderNumber: orderId,
@@ -130,18 +133,27 @@ function normalizeBackendOrder(raw) {
     status,
     adminNote: raw.adminNote || raw.rejectionReason || void 0,
     rejectionReason: status === "rejected" ? raw.rejectionReason || raw.adminNote : void 0,
+<<<<<<< HEAD
     trackingNumber: awbCode || void 0,
     awbCode: awbCode || void 0,
     labelAvailable: Boolean(awbCode),
     shippingCarrier: shipment.courier || snap.courierName || void 0,
+=======
+    trackingNumber: raw.trackingNumber || snap.trackingNumber || void 0,
+    shippingCarrier: snap.courierName || void 0,
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
     shippingCharges: Number(raw.deliveryCharges || 0),
     totalAmount: Number(raw.totalAmount ?? Number(raw.subtotal || 0) + Number(raw.deliveryCharges || 0)),
     subtotal: Number(raw.subtotal || 0),
     shippingPaymentMode: raw.paymentMethod === "cod" ? "cod" : "prepaid",
     estimatedDeliveryDays: snap.estimatedDays || void 0,
     warehousePincode: raw.warehousePincode || void 0,
+<<<<<<< HEAD
     shippingProvider:
       raw.shippingProvider || snap.provider || snap.shippingProvider || "shipmozo",
+=======
+    shippingProvider: snap.provider || snap.shippingProvider || "shipmozo",
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
     notes: raw.notes || meta.notes || void 0,
     createdAt: raw.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
     updatedAt: raw.updatedAt || (/* @__PURE__ */ new Date()).toISOString(),
@@ -288,6 +300,7 @@ const ordersService = {
     }
     const found = useStore.getState().orders?.find((o) => o.id === orderId || o.orderNumber === orderId);
     return found ? { ...found } : null;
+<<<<<<< HEAD
   },
 
   /**
@@ -333,6 +346,8 @@ const ordersService = {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return true;
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   }
 };
 export {

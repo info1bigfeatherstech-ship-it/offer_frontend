@@ -7,7 +7,10 @@ import {
   downloadOrderCSV,
   downloadProductImage,
 } from "../../utils/exportUtils";
+<<<<<<< HEAD
 import { ordersService } from "../../services/ordersService";
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 import { useStore } from "../../store/useStore";
 import {
   FileText,
@@ -23,25 +26,34 @@ import {
   AlertOctagon,
   Copy,
   Check,
+<<<<<<< HEAD
   Tag,
   Loader2,
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 } from "lucide-react";
 const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
   const { addToast } = useStore();
   const [copiedId, setCopiedId] = useState(false);
   const [isZoomingImage, setIsZoomingImage] = useState(false);
+<<<<<<< HEAD
   const [labelBusy, setLabelBusy] = useState(false);
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const lastOrderRef = useRef(propOrder);
   if (propOrder) {
     lastOrderRef.current = propOrder;
   }
   const order = propOrder || lastOrderRef.current;
   if (!order) return null;
+<<<<<<< HEAD
 
   const labelAvailable = Boolean(
     order.labelAvailable || order.awbCode || order.trackingNumber
   );
 
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const handleCopyOrderNumber = () => {
     navigator.clipboard.writeText(order.orderNumber);
     setCopiedId(true);
@@ -84,6 +96,7 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
       });
     }
   };
+<<<<<<< HEAD
   const handleDownloadShippingLabel = async () => {
     if (!labelAvailable) {
       addToast({
@@ -111,6 +124,8 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
       setLabelBusy(false);
     }
   };
+=======
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const handleDownloadImage = async () => {
     addToast({
       type: "info",
@@ -522,6 +537,7 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
         )}
 
         {/* Download Actions */}
+<<<<<<< HEAD
         <div className="pt-2 border-t border-slate-200 space-y-3">
           <button
             type="button"
@@ -572,6 +588,24 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
               <span>Export CSV</span>
             </button>
           </div>
+=======
+        <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row gap-3">
+          <button
+            onClick={handleDownloadPDF}
+            className="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold shadow-soft flex items-center justify-center gap-2 text-xs transition-colors"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Download PDF Details</span>
+          </button>
+
+          <button
+            onClick={handleDownloadCSV}
+            className="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold flex items-center justify-center gap-2 text-xs transition-colors"
+          >
+            <Download className="w-4 h-4 text-slate-500" />
+            <span>Export CSV</span>
+          </button>
+>>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
         </div>
       </div>
     </Drawer>

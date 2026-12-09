@@ -52,8 +52,6 @@ import { getMyLoyaltyBadge } from '../../SERVICES/loyaltyReferralApi';
 
 const FABUNIQO_PROMO_URL = 'https://fabuniqo.com';
 const FABUNIQO_COUPON_CODE = 'BABA10';
-/** Min gap between loyalty-badge refetches on tab visibility (ms). */
-const BADGE_REFETCH_TTL_MS = 3 * 60 * 1000;
 
 /**
  * Fabuniqo jewellery promo — pill + clickable coupon popover.
@@ -583,58 +581,21 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
 
   const [currentBadge, setCurrentBadge] = useState(null);
 
-  const currentUserId = user?._id || user?.id || null;
-
-  // Throttle loyalty-badge refetch on tab focus so visibility churn cannot
-  // burn account/write rate-limit budgets during normal browsing.
   useEffect(() => {
     if (!isLoggedIn) {
       setCurrentBadge(null);
       return undefined;
     }
     let cancelled = false;
-    let lastFetchedAt = 0;
-    let inFlight = false;
-    setCurrentBadge(null);
-
-    const loadBadge = ({ force = false } = {}) => {
-      if (cancelled || inFlight) return;
-      const now = Date.now();
-      if (!force && lastFetchedAt > 0 && now - lastFetchedAt < BADGE_REFETCH_TTL_MS) {
-        return;
-      }
-      inFlight = true;
-      getMyLoyaltyBadge()
-        .then((res) => {
-          if (cancelled) return;
-          lastFetchedAt = Date.now();
-          if (res?.settings?.enabled === false) {
-            setCurrentBadge(null);
-            return;
-          }
-          setCurrentBadge(res?.currentBadge || null);
-        })
-        .catch(() => {
-          if (!cancelled) setCurrentBadge(null);
-        })
-        .finally(() => {
-          inFlight = false;
-        });
-    };
-
-    loadBadge({ force: true });
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        loadBadge({ force: false });
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
+    getMyLoyaltyBadge()
+      .then((res) => {
+        if (!cancelled) setCurrentBadge(res?.currentBadge || null);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
-      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [isLoggedIn, currentUserId]);
+  }, [isLoggedIn]);
 
   const activeCategories = allCategories.filter(cat => cat.status === 'active');
   const half = Math.ceil(activeCategories.length / 2);
