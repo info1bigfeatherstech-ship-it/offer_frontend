@@ -18,7 +18,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { scrollWindowToTop } from '../../utils/scrollWindowToTop';
 import homeIcon from "../../assets/home (2).png";
 import audio from "../../assets/headphone.png";
-import navLogo from "../../assets/nav-logo.png";
+import navLogo from "../../assets/owb logo video new final.mp4";
 import arrivals from "../../assets/nav-arrived.svg";
 import SaleIcon from "../../assets/nav-sale.svg";
 import deal from "../../assets/nav-deal.svg";
@@ -528,7 +528,15 @@ const ImageIcon = ({ src, alt, className = "w-10 h-10", animation = "animate-bou
 );
 
 const NavLogo = ({ className }) => (
-  <img src={navLogo} alt="Offer Wale Baba" className={className} />
+  <video
+    src={navLogo}
+    autoPlay
+    loop
+    muted
+    playsInline
+    aria-label="Offer Wale Baba"
+    className={`mix-blend-multiply brightness-[1.03] contrast-[1.03] ${className}`}
+  />
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -818,9 +826,9 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                 to="/"
                 aria-label="Offer Wale Baba home"
                 onClick={handleHomeClick}
-                className="inline-flex h-14 w-14 sm:h-16 sm:w-16 md:h-[4.5rem] md:w-[4.5rem] shrink-0 items-center justify-center self-center z-[1]"
+                className="inline-flex h-[4.5rem] w-[4.5rem] sm:h-20 sm:w-20 md:h-[5.5rem] md:w-[5.5rem] shrink-0 items-center justify-center self-center"
               >
-                <NavLogo className="block max-h-[88%] max-w-[88%] h-auto w-auto object-contain object-center pointer-events-none" />
+                <NavLogo className="block max-h-full max-w-full h-auto w-auto object-contain object-center pointer-events-none" />
               </Link>
 
               {/* Search — phones: centered between logo and right actions */}
@@ -967,7 +975,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
           <div className="hidden lg:flex items-center justify-between lg:gap-3 xl:gap-6 2xl:gap-8 h-24">
 
             {/* Keeps first-row layout; actual logo is overlaid across both header rows */}
-            <div className="w-[110px] xl:w-[140px] 2xl:w-[175px] shrink-0" aria-hidden="true" />
+            <div className="w-[124px] xl:w-[160px] 2xl:w-[205px] shrink-0" aria-hidden="true" />
 
             {/* Location */}
             <LocationDisplay isLoggedIn={isLoggedIn} onOpenAuth={onOpenAuth} userAddress={userAddress} />
@@ -1038,7 +1046,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
             <div className="flex items-center gap-1 xl:gap-2 2xl:gap-4 py-1.5 xl:py-2 min-w-0">
 
               {/* Matches live: keep Home off the far left, under the logo column */}
-              <div className="w-[96px] xl:w-[128px] 2xl:w-[175px] shrink-0" aria-hidden="true" />
+              <div className="w-[124px] xl:w-[160px] 2xl:w-[205px] shrink-0" aria-hidden="true" />
 
               {/* Left Zone: Home + All Categories */}
               <div className="flex items-center gap-0.5 xl:gap-2 shrink-0 min-w-0">
@@ -1130,15 +1138,15 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
         </nav>
 
         {/* Desktop logo: centered in the full header (search row + Home row) */}
-        <div className="pointer-events-none absolute inset-0 z-[2] hidden lg:block">
+        <div className="pointer-events-none absolute inset-0 hidden lg:block">
           <div className="container mx-auto flex h-full px-4">
             <Link
               to="/"
               aria-label="Offer Wale Baba home"
               onClick={handleHomeClick}
-              className="pointer-events-auto flex h-full w-[96px] xl:w-[128px] 2xl:w-[175px] shrink-0 items-center justify-center"
+              className="pointer-events-auto flex h-full w-[124px] xl:w-[160px] 2xl:w-[205px] shrink-0 items-center justify-center"
             >
-              <NavLogo className="block h-auto w-auto max-h-[72%] max-w-[90%] -translate-y-3 xl:-translate-y-4 object-contain object-center" />
+              <NavLogo className="block h-auto w-auto max-h-[96%] max-w-full -translate-y-1 object-contain object-center" />
             </Link>
           </div>
         </div>
