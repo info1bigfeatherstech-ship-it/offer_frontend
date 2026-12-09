@@ -24,13 +24,14 @@ import {
 } from "../ui/dropdown-menu";
 import { useStore } from "../../store/useStore";
 import {
+  collectProductImages,
   downloadProductImage,
   downloadAllProductImages,
   downloadProductPDF
 } from "../../utils/exportUtils";
 import { shareProductToWhatsApp } from "../../utils/whatsappShare";
+import { productsService } from "../../services/productsService";
 import { ProductImageDownloadModal } from "../products/ProductImageDownloadModal";
-const DEFAULT_IMAGE = "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80";
 const ProductCard = React.memo(({
   product,
   viewMode = "grid",
@@ -41,17 +42,14 @@ const ProductCard = React.memo(({
   const [isSharingWhatsApp, setIsSharingWhatsApp] = useState(false);
   const addToast = useStore((state) => state.addToast);
   const dropshipPrice = Number(product.dropshipPrice || 0);
-  const suggestedRetailPrice = Number(
-    product.suggestedRetailPrice || (dropshipPrice > 0 ? Math.round(dropshipPrice * 1.5) : 0)
-  );
-  const categoryLabel = typeof product.category === "object" && product.category !== null ? product.category?.name || product.category?.slug || "General" : product.category || "General";
-  const fulfillmentTime = product.specs?.fulfillmentTime || "24-48 Hours";
-  const thumbnail = product.thumbnail || DEFAULT_IMAGE;
-  const rawImages = [
-    ...Array.isArray(product.images) && product.images.length > 0 ? product.images : [],
-    thumbnail
-  ].filter(Boolean);
-  const productImages = Array.from(new Set(rawImages));
+  const suggestedRetailPrice = Number(product.suggestedRetailPrice || 0);
+  const categoryLabel =
+    typeof product.category === "object" && product.category !== null
+      ? product.category?.name || product.category?.slug || ""
+      : product.category || "";
+  const fulfillmentTime = product.specs?.fulfillmentTime || null;
+  const productImages = collectProductImages(product);
+  const thumbnail = product.thumbnail || productImages[0] || null;
   const { profit, percentage } = calculateMargin(
     dropshipPrice,
     suggestedRetailPrice
@@ -64,9 +62,10 @@ const ProductCard = React.memo(({
       addToast({
         type: "info",
         title: "Preparing WhatsApp Share",
-        message: "Fetching photo and formatting product details..."
+        message: "Loading catalog details & photos from API..."
       });
-      await shareProductToWhatsApp(product, {
+      const enriched = await productsService.enrichProductForExport(product);
+      await shareProductToWhatsApp(enriched, {
         onToast: (toast) => addToast(toast)
       });
     } catch (err) {
@@ -84,15 +83,16 @@ const ProductCard = React.memo(({
     try {
       addToast({
         type: "info",
-        title: "Generating PDF",
-        message: `Creating ${product.sku} product PDF with image & details...`
+        title: "Generating Catalogue PDF",
+        message: `Loading ${product.sku} images & specs from catalog API...`
       });
-      const ok = await downloadProductPDF(product, { includePrice: false });
+      const enriched = await productsService.enrichProductForExport(product);
+      const ok = await downloadProductPDF(enriched, { includePrice: false });
       if (ok) {
         addToast({
           type: "success",
           title: "PDF Downloaded",
-          message: `${product.sku} product sheet saved to downloads (no price).`
+          message: `${product.sku} catalogue PDF saved (${collectProductImages(enriched).length} images).`
         });
       } else {
         addToast({
@@ -176,50 +176,60 @@ const ProductCard = React.memo(({
   if (viewMode === "list") {
     return <>
         <motion.div
-      layout
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group bg-white border border-slate-200/80 rounded-2xl p-4 shadow-soft hover:shadow-soft-lg transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+      transition={{ duration: 0.18, ease: "easeOut" }}
+      className="group bg-white border border-slate-200/80 rounded-2xl p-4 shadow-soft hover:shadow-soft-lg transition-shadow flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
     >
           <div className="flex items-center gap-4 min-w-0">
             <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0">
-              <img
-      src={thumbnail}
-      alt={product.name || "Product"}
-      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-      loading="lazy"
-      onError={(e) => {
-        e.target.src = DEFAULT_IMAGE;
-      }}
-    />
+              {thumbnail ? (
+                <img
+                  src={thumbnail}
+                  alt={product.name || "Product"}
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  loading="lazy"
+                  onError={(e) => {
+                    e.target.style.display = "none";
+                  }}
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[10px] text-slate-400 font-medium">
+                  No image
+                </div>
+              )}
             </div>
 
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <Badge
-      variant="secondary"
-      className="font-semibold text-brand-600 bg-brand-50"
-    >
-                  {categoryLabel}
-                </Badge>
+                {categoryLabel ? (
+                  <Badge
+                    variant="secondary"
+                    className="font-semibold text-brand-600 bg-brand-50"
+                  >
+                    {categoryLabel}
+                  </Badge>
+                ) : null}
                 <span className="text-xs text-slate-400 font-mono">
-                  {product.sku || "SKU-INVENTORY"}
+                  {product.sku || product.productCode || ""}
                 </span>
               </div>
               <h4
-      onClick={() => onViewDetails(product)}
-      className="text-sm sm:text-base font-semibold text-slate-900 truncate cursor-pointer hover:text-brand-600 transition-colors"
-    >
-                {product.name || "Untitled Product"}
+                onClick={() => onViewDetails(product)}
+                className="text-sm sm:text-base font-semibold text-slate-900 truncate cursor-pointer hover:text-brand-600 transition-colors"
+              >
+                {product.name || "Product"}
               </h4>
               <div className="flex items-center gap-3 mt-1.5">
                 <StockBadge
-      status={product.stockStatus || "in_stock"}
-      count={product.stock ?? 10}
-    />
-                <span className="text-xs text-slate-500 hidden md:inline">
-                  Fulfillment: {fulfillmentTime}
-                </span>
+                  status={product.stockStatus || "out_of_stock"}
+                  count={product.stock}
+                />
+                {fulfillmentTime ? (
+                  <span className="text-xs text-slate-500 hidden md:inline">
+                    Fulfillment: {fulfillmentTime}
+                  </span>
+                ) : null}
               </div>
             </div>
           </div>
@@ -412,11 +422,10 @@ const ProductCard = React.memo(({
   }
   return <>
       <motion.div
-    layout
-    initial={{ opacity: 0, y: 15 }}
+    initial={{ opacity: 0, y: 8 }}
     animate={{ opacity: 1, y: 0 }}
     whileHover={{ y: -4 }}
-    transition={{ duration: 0.2 }}
+    transition={{ duration: 0.18, ease: "easeOut" }}
     className="group bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-soft hover:shadow-soft-lg flex flex-col justify-between"
   >
         <div>
@@ -427,24 +436,30 @@ const ProductCard = React.memo(({
     onClick={() => onViewDetails(product)}
     className="relative aspect-[4/3] overflow-hidden bg-slate-100 cursor-pointer"
   >
-            <img
-    src={thumbnail}
-    alt={product.name || "Product"}
-    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-108"
-    loading="lazy"
-    onError={(e) => {
-      e.target.src = DEFAULT_IMAGE;
-    }}
-  />
+            {thumbnail ? (
+              <img
+                src={thumbnail}
+                alt={product.name || "Product"}
+                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-108"
+                loading="lazy"
+                onError={(e) => {
+                  e.target.style.display = "none";
+                }}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-xs text-slate-400 font-medium">
+                No image
+              </div>
+            )}
 
             {
     /* Top Left: Stock Status Badge */
   }
             <div className="absolute top-3 left-3 z-20">
               <StockBadge
-    status={product.stockStatus || "in_stock"}
-    count={product.stock ?? 10}
-  />
+                status={product.stockStatus || "out_of_stock"}
+                count={product.stock}
+              />
             </div>
 
             {

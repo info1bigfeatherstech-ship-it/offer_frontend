@@ -36,32 +36,8 @@ const useStore = create((set, get) => {
     setSelectedOrderForDetail: (order) => set({ selectedOrderForDetail: order }),
     selectedProductForModal: null,
     setSelectedProductForModal: (product) => set({ selectedProductForModal: product }),
-    notifications: [
-      {
-        id: "notif-1",
-        title: "New Order Received",
-        message: "Order #ORD-94821 is waiting for admin verification.",
-        time: "10m ago",
-        read: false,
-        type: "order"
-      },
-      {
-        id: "notif-2",
-        title: "Supplier Restock Update",
-        message: "AeroPulse ANC inventory increased by +50 units.",
-        time: "1h ago",
-        read: false,
-        type: "system"
-      },
-      {
-        id: "notif-3",
-        title: "Order Delivered",
-        message: "Order #ORD-94814 signed & delivered in Chicago.",
-        time: "3h ago",
-        read: true,
-        type: "approval"
-      }
-    ],
+    // Empty until a real notifications API is wired — no mock items (avoids misleading partners).
+    notifications: [],
     markNotificationAsRead: (id) => set((state) => ({
       notifications: state.notifications.map((n) => n.id === id ? { ...n, read: true } : n)
     })),
@@ -145,20 +121,6 @@ const useStore = create((set, get) => {
       };
       set((state) => ({
         orders: [newOrder, ...state.orders]
-      }));
-      const notifMsg = orderItemsList.length > 1 ? `Awaiting admin approval for ${orderItemsList.length} products (${orderNumber}).` : `Awaiting admin approval for ${primaryItem.productName}.`;
-      set((state) => ({
-        notifications: [
-          {
-            id: "notif-" + Date.now(),
-            title: `Order Submitted (${orderNumber})`,
-            message: notifMsg,
-            time: "Just now",
-            read: false,
-            type: "order"
-          },
-          ...state.notifications
-        ]
       }));
       return newOrder;
     },

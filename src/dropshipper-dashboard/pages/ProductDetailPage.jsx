@@ -46,8 +46,12 @@ import {
   Table,
   FileCode,
   Images,
-  ChevronDown
+  ChevronDown,
+  MessageCircle,
+  Loader2
 } from "lucide-react";
+import { shareProductToWhatsApp } from "../utils/whatsappShare";
+import { buildLogisticsRows } from "../utils/shippingWeight";
 import { ServiceabilityCheckerModal } from "../components/shipping/ServiceabilityCheckerModal";
 const ProductDetailPage = () => {
   const { id } = useParams();
@@ -62,29 +66,48 @@ const ProductDetailPage = () => {
   }, [products, id]);
   const [fetchedProduct, setFetchedProduct] = useState(null);
   const [loadingProduct, setLoadingProduct] = useState(false);
+  const storeProductKey = storeProduct?.id || storeProduct?.slug || "";
+  // Always enrich from catalog API (shipping dims / images) — list cards omit detailed shipping.
   useEffect(() => {
-    if (!storeProduct && id) {
-      let isMounted = true;
-      setLoadingProduct(true);
-      productsService.getProductBySlug(id).then((p) => {
+    if (!id) return undefined;
+    let isMounted = true;
+    setLoadingProduct(true);
+    (async () => {
+      try {
+        const base =
+          storeProduct || (await productsService.getProductBySlug(id));
+        if (!base) {
+          if (isMounted) {
+            setFetchedProduct(null);
+            setLoadingProduct(false);
+          }
+          return;
+        }
+        const enriched = await productsService.enrichProductForExport(base);
         if (isMounted) {
-          setFetchedProduct(p);
+          setFetchedProduct(enriched || base);
           setLoadingProduct(false);
         }
-      }).catch(() => {
-        if (isMounted) setLoadingProduct(false);
-      });
-      return () => {
-        isMounted = false;
-      };
-    }
-  }, [storeProduct, id]);
-  const product = storeProduct || fetchedProduct;
+      } catch {
+        if (isMounted) {
+          setFetchedProduct(storeProduct || null);
+          setLoadingProduct(false);
+        }
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+    // storeProductKey avoids re-fetch loops on new object identity
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, storeProductKey]);
+  const product = fetchedProduct || storeProduct;
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [calculatorQty, setCalculatorQty] = useState(1);
   const [copiedSku, setCopiedSku] = useState(false);
   const [isDownloadingImage, setIsDownloadingImage] = useState(false);
   const [isDownloadingAllImages, setIsDownloadingAllImages] = useState(false);
+  const [isSharingWhatsApp, setIsSharingWhatsApp] = useState(false);
   const [showServiceabilityModal, setShowServiceabilityModal] = useState(false);
   if (loadingProduct) {
     return <div className="py-24 text-center max-w-md mx-auto">
@@ -112,6 +135,7 @@ const ProductDetailPage = () => {
     product.dropshipPrice,
     product.suggestedRetailPrice
   );
+  const logisticsRows = buildLogisticsRows(product.specs);
   const images = product.images && product.images.length > 0 ? product.images : [product.thumbnail];
   const activeImage = images[selectedImageIndex] || product.thumbnail;
   const totalDropshipCost = +(product.dropshipPrice * calculatorQty).toFixed(2);
@@ -138,6 +162,29 @@ const ProductDetailPage = () => {
       title: "Link Copied",
       message: "Product URL copied to clipboard."
     });
+  };
+  const handleShareWhatsApp = async () => {
+    if (isSharingWhatsApp || !product) return;
+    setIsSharingWhatsApp(true);
+    try {
+      addToast({
+        type: "info",
+        title: "Preparing WhatsApp Share",
+        message: "Loading catalog photos & details from API..."
+      });
+      const enriched = await productsService.enrichProductForExport(product);
+      await shareProductToWhatsApp(enriched, {
+        onToast: (toast) => addToast(toast)
+      });
+    } catch (err) {
+      addToast({
+        type: "error",
+        title: "Share Failed",
+        message: err?.message || "Could not initiate WhatsApp share."
+      });
+    } finally {
+      setIsSharingWhatsApp(false);
+    }
   };
   const handleDownloadActiveImage = async () => {
     setIsDownloadingImage(true);
@@ -201,14 +248,28 @@ const ProductDetailPage = () => {
       message: `Successfully saved ${count} images to downloads.`
     });
   };
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
     try {
-      downloadProductPDF(product);
       addToast({
-        type: "success",
-        title: "PDF Spec Sheet Downloaded",
-        message: `${product.sku}_Product_Details.pdf generated.`
+        type: "info",
+        title: "Generating Catalogue PDF",
+        message: "Loading full catalog images & specs from API..."
       });
+      const enriched = await productsService.enrichProductForExport(product);
+      const ok = await downloadProductPDF(enriched, { includePrice: false });
+      if (ok) {
+        addToast({
+          type: "success",
+          title: "PDF Catalogue Downloaded",
+          message: `${enriched.sku || product.sku}_Catalogue.pdf generated.`
+        });
+      } else {
+        addToast({
+          type: "error",
+          title: "PDF Export Failed",
+          message: "Could not generate product PDF document."
+        });
+      }
     } catch {
       addToast({
         type: "error",
@@ -217,13 +278,14 @@ const ProductDetailPage = () => {
       });
     }
   };
-  const handleDownloadCSV = () => {
+  const handleDownloadCSV = async () => {
     try {
-      downloadProductCSV(product);
+      const enriched = await productsService.enrichProductForExport(product);
+      downloadProductCSV(enriched);
       addToast({
         type: "success",
         title: "CSV File Downloaded",
-        message: `${product.sku}_details.csv exported for store import.`
+        message: `${enriched.sku || product.sku}_catalogue.csv exported.`
       });
     } catch {
       addToast({
@@ -233,13 +295,14 @@ const ProductDetailPage = () => {
       });
     }
   };
-  const handleDownloadJSON = () => {
+  const handleDownloadJSON = async () => {
     try {
-      downloadProductJSON(product);
+      const enriched = await productsService.enrichProductForExport(product);
+      downloadProductJSON(enriched);
       addToast({
         type: "success",
         title: "JSON Data Downloaded",
-        message: `${product.sku}_data.json saved.`
+        message: `${enriched.sku || product.sku}_catalogue.json saved.`
       });
     } catch {
       addToast({
@@ -249,13 +312,14 @@ const ProductDetailPage = () => {
       });
     }
   };
-  const handleDownloadText = () => {
+  const handleDownloadText = async () => {
     try {
-      downloadProductText(product);
+      const enriched = await productsService.enrichProductForExport(product);
+      downloadProductText(enriched);
       addToast({
         type: "success",
         title: "Listing Copy Downloaded",
-        message: `${product.sku}_listing.txt saved.`
+        message: `${enriched.sku || product.sku}_catalogue.txt saved.`
       });
     } catch {
       addToast({
@@ -399,16 +463,60 @@ const ProductDetailPage = () => {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button
-    variant="outline"
-    size="sm"
-    onClick={handleShareLink}
-    className="rounded-xl text-xs font-medium h-9"
-    title="Share Product"
-  >
-            <Share2 className="w-3.5 h-3.5 mr-1.5 text-slate-400" />
-            <span>Share</span>
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isSharingWhatsApp}
+                className="rounded-xl text-xs font-medium h-9"
+                title="Share product"
+              >
+                {isSharingWhatsApp ? (
+                  <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin text-emerald-600" />
+                ) : (
+                  <Share2 className="w-3.5 h-3.5 mr-1.5 text-slate-400" />
+                )}
+                <span>Share</span>
+                <ChevronDown className="w-3.5 h-3.5 ml-1 text-slate-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64 rounded-xl">
+              <DropdownMenuItem
+                onClick={handleShareWhatsApp}
+                disabled={isSharingWhatsApp}
+                className="cursor-pointer gap-2 py-2.5"
+              >
+                {isSharingWhatsApp ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600 shrink-0" />
+                ) : (
+                  <MessageCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                )}
+                <div className="flex flex-col flex-1 min-w-0">
+                  <span className="font-semibold text-xs text-slate-800">
+                    Share to WhatsApp
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    Photos + specs (like catalog card)
+                  </span>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={handleShareLink}
+                className="cursor-pointer gap-2 py-2.5"
+              >
+                <Copy className="w-4 h-4 text-slate-500 shrink-0" />
+                <div className="flex flex-col flex-1 min-w-0">
+                  <span className="font-semibold text-xs text-slate-800">
+                    Copy product link
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    Copy page URL to clipboard
+                  </span>
+                </div>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <Button
     variant="outline"
@@ -450,15 +558,15 @@ const ProductDetailPage = () => {
     /* Main Visual Display */
   }
           <Card className="p-4 sm:p-5 shadow-soft overflow-hidden">
-            <div className="relative aspect-[16/11] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80 group">
+            <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-50 border border-slate-200/80 group">
               <img
-    src={activeImage}
-    alt={product.name}
-    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-    onError={(e) => {
-      e.target.src = "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80";
-    }}
-  />
+                src={activeImage}
+                alt={product.name}
+                className="w-full h-full object-contain transition-transform duration-700 group-hover:scale-[1.02]"
+                onError={(e) => {
+                  e.target.style.display = "none";
+                }}
+              />
 
               {
     /* Badges on Hero Image */
@@ -511,13 +619,13 @@ const ProductDetailPage = () => {
     className={`relative w-20 h-20 rounded-xl overflow-hidden border-2 transition-all block ${selectedImageIndex === idx ? "border-brand-600 ring-4 ring-brand-500/20 scale-95" : "border-slate-200 hover:border-slate-300 opacity-75 hover:opacity-100"}`}
   >
                       <img
-    src={img}
-    alt=""
-    className="w-full h-full object-cover"
-    onError={(e) => {
-      e.target.src = "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80";
-    }}
-  />
+                        src={img}
+                        alt=""
+                        className="w-full h-full object-contain bg-slate-50"
+                        onError={(e) => {
+                          e.target.style.display = "none";
+                        }}
+                      />
                     </button>
                     {
     /* Hover download button on thumbnail */
@@ -580,63 +688,36 @@ const ProductDetailPage = () => {
                 </div>
               </div>}
 
-            {
-    /* Logistics & Supplier Specifications Table */
-  }
+            {logisticsRows.length > 0 && (
             <div>
               <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">
                 Logistics & Carrier Compliance
               </h3>
               <div className="border border-slate-200 rounded-2xl overflow-hidden divide-y divide-slate-100 text-xs">
-                <div className="flex items-center justify-between p-3.5 bg-white">
-                  <span className="text-slate-500 flex items-center gap-2 font-medium">
-                    <Truck className="w-4 h-4 text-brand-600" /> Dispatch Turnaround
-                  </span>
-                  <span className="font-semibold text-slate-900">
-                    {product.specs?.fulfillmentTime || "24-48 Hours"}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between p-3.5 bg-slate-50/60">
-                  <span className="text-slate-500 flex items-center gap-2 font-medium">
-                    <Box className="w-4 h-4 text-brand-600" /> Fulfillment Origin Hub
-                  </span>
-                  <span className="font-semibold text-slate-900">
-                    {product.specs?.origin || "India"}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between p-3.5 bg-white">
-                  <span className="text-slate-500 font-medium">Parcel Dimensions</span>
-                  <span className="font-semibold text-slate-900">
-                    {product.specs?.dimensions || "15 x 10 x 5 cm"}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between p-3.5 bg-slate-50/60">
-                  <span className="text-slate-500 font-medium">Gross Weight</span>
-                  <span className="font-semibold text-slate-900">
-                    {product.specs?.weight || "0.5 kg"}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between p-3.5 bg-white">
-                  <span className="text-slate-500 font-medium">Material Composition</span>
-                  <span className="font-semibold text-slate-900">
-                    {product.specs?.material || "Supplier Assured Grade"}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between p-3.5 bg-slate-50/60">
-                  <span className="text-slate-500 flex items-center gap-2 font-medium">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" /> Supplier Warranty
-                  </span>
-                  <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                    {product.specs?.warranty || "Supplier Assured"}
-                  </span>
-                </div>
+                {logisticsRows.map((row, index) => {
+                  const Icon =
+                    row.icon === "truck" ? Truck : row.icon === "box" ? Box : row.icon === "shield" ? ShieldCheck : null;
+                  const iconClass =
+                    row.icon === "shield" ? "w-4 h-4 text-emerald-600" : "w-4 h-4 text-brand-600";
+                  const valueClass = row.emphasize && row.icon === "shield"
+                    ? "font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200"
+                    : "font-semibold text-slate-900";
+                  return (
+                    <div
+                      key={row.key}
+                      className={`flex items-center justify-between p-3.5 ${index % 2 === 0 ? "bg-white" : "bg-slate-50/60"}`}
+                    >
+                      <span className="text-slate-500 flex items-center gap-2 font-medium">
+                        {Icon ? <Icon className={iconClass} /> : null}
+                        {row.label}
+                      </span>
+                      <span className={valueClass}>{row.value}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
+            )}
           </Card>
 
           {

@@ -1011,18 +1011,10 @@ const Checkout = () => {
   const [selectedBadgeOfferId, setSelectedBadgeOfferId] = useState(() => searchParams.get("badgeOfferId") || "");
   const [badgeValidating, setBadgeValidating] = useState(false);
 
-<<<<<<< HEAD
-  // Load loyalty settings, wallet balance, credit points, and badge offers on mount,
-  // when entering Payment step (step === 3), and when returning to the tab after admin edits.
-  useEffect(() => {
-    let active = true;
-    const refreshRewardsAndBadges = async () => {
-=======
   // Load loyalty settings, wallet balance, credit points, and badge offers on checkout mount
   useEffect(() => {
     let active = true;
     (async () => {
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
       try {
         const [settingsRes, meRes, badgeRes, creditRes] = await Promise.all([
           getLoyaltySettings().catch(() => null),
@@ -1038,27 +1030,9 @@ const Checkout = () => {
       } catch {
         /* non-blocking */
       }
-<<<<<<< HEAD
-    };
-
-    refreshRewardsAndBadges();
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        refreshRewardsAndBadges();
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => {
-      active = false;
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
-  }, [step]);
-=======
     })();
     return () => { active = false; };
   }, []);
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const [showRazorpay, setShowRazorpay] = useState(false);
   const [razorpayOrderData, setRazorpayOrderData] = useState(null);
   const [paymentError, setPaymentError] = useState(null);
@@ -1837,14 +1811,9 @@ const Checkout = () => {
       return;
     }
 
-<<<<<<< HEAD
     const applyValidatedCode = async (label, referralMeta = null) => {
       setIsCouponManuallyApplied(true);
       setAppliedReferralInfo(referralMeta);
-=======
-    const applyValidatedCode = async (label) => {
-      setIsCouponManuallyApplied(true);
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
       dispatch(setCouponCode(normalized));
       // 5-way exclusivity: clear badgeOfferId, loyaltyPointsToRedeem & creditPointsToRedeem
       setSelectedBadgeOfferId("");
@@ -1871,7 +1840,6 @@ const Checkout = () => {
         if (!res?.success || !res?.valid) {
           throw new Error(res?.message || "Invalid referral code");
         }
-<<<<<<< HEAD
         await applyValidatedCode("Referral code", {
           code: res.code || normalized,
           discount: Number(res.discount ?? 0),
@@ -1879,9 +1847,6 @@ const Checkout = () => {
           discountValue: res.discountValue,
           message: res.message,
         });
-=======
-        await applyValidatedCode("Referral code");
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
       } catch (err) {
         toast.error(
           err?.response?.data?.message || err?.message || "Referral code is not valid",
@@ -1895,18 +1860,13 @@ const Checkout = () => {
 
     try {
       await dispatch(validateCouponCode({ couponCode: normalized })).unwrap();
-<<<<<<< HEAD
       await applyValidatedCode("Coupon", null);
-=======
-      await applyValidatedCode("Coupon");
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
     } catch (couponErr) {
       // Fallback: check if user entered a custom referral code
       setReferralValidating(true);
       try {
         const res = await validateReferralCode({ code: normalized, useServercart: true });
         if (res?.success && res?.valid) {
-<<<<<<< HEAD
           await applyValidatedCode("Referral code", {
             code: res.code || normalized,
             discount: Number(res.discount ?? 0),
@@ -1914,9 +1874,6 @@ const Checkout = () => {
             discountValue: res.discountValue,
             message: res.message,
           });
-=======
-          await applyValidatedCode("Referral code");
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
           return;
         }
         toast.error(res?.message || couponErr?.message || "Code is not valid", { theme: "dark" });
@@ -3258,7 +3215,6 @@ const Checkout = () => {
                     <div className="space-y-2">
                       {checkoutBadgeOffers.map((offer) => {
                         const isApplied = selectedBadgeOfferId === offer._id;
-<<<<<<< HEAD
                         const appliedSnapshot =
                           isApplied && quote?.badgeOfferApplied?.offerId === offer._id
                             ? quote.badgeOfferApplied.giftSnapshot
@@ -3267,18 +3223,11 @@ const Checkout = () => {
                           <div
                             key={offer._id}
                             className="p-2.5 rounded-xl border space-y-2"
-=======
-                        return (
-                          <div
-                            key={offer._id}
-                            className="flex items-center justify-between gap-3 p-2.5 rounded-xl border"
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                             style={{
                               borderColor: isApplied ? "#F7A221" : "#f0e8d8",
                               background: isApplied ? "#FFFBF4" : "#fff",
                             }}
                           >
-<<<<<<< HEAD
                             <div className="flex items-center justify-between gap-3">
                               <div className="min-w-0">
                                 <p className="text-xs font-black text-gray-900 truncate">{offer.title}</p>
@@ -3330,32 +3279,6 @@ const Checkout = () => {
                                   )}
                                 </div>
                               </div>
-=======
-                            <div className="min-w-0">
-                              <p className="text-xs font-black text-gray-900 truncate">{offer.title}</p>
-                              {offer.description && (
-                                <p className="text-[10px] text-gray-500 truncate">{offer.description}</p>
-                              )}
-                            </div>
-                            {isApplied ? (
-                              <button
-                                type="button"
-                                onClick={handleRemoveBadgeOffer}
-                                disabled={loading.quote || badgeValidating}
-                                className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-green-700 text-white cursor-pointer shrink-0"
-                              >
-                                Applied ✓ (Remove)
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleApplyBadgeOffer(offer._id)}
-                                disabled={loading.quote || badgeValidating}
-                                className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-black text-[#F7A221] cursor-pointer shrink-0 disabled:opacity-50"
-                              >
-                                {badgeValidating ? "Applying..." : "Apply"}
-                              </button>
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                             )}
                           </div>
                         );

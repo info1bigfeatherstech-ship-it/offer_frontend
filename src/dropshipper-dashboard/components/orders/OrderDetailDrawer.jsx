@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Drawer } from "../common/Drawer";
 import { StatusBadge } from "../common/StatusBadge";
 import { formatCurrency, formatDateTime } from "../../utils/formatters";
@@ -7,10 +7,7 @@ import {
   downloadOrderCSV,
   downloadProductImage,
 } from "../../utils/exportUtils";
-<<<<<<< HEAD
 import { ordersService } from "../../services/ordersService";
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 import { useStore } from "../../store/useStore";
 import {
   FileText,
@@ -26,34 +23,157 @@ import {
   AlertOctagon,
   Copy,
   Check,
-<<<<<<< HEAD
   Tag,
   Loader2,
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
+  Navigation,
+  Package,
+  ChevronDown,
 } from "lucide-react";
+
+/** Human label for carrier / order shipping status — display only. */
+function formatShippingStatusLabel(raw) {
+  const s = String(raw || "")
+    .trim()
+    .replace(/[_-]+/g, " ");
+  if (!s) return null;
+  return s.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Prefer readable description when status is a short courier code (9, DRC, OFP…). */
+function resolveTrackTitle(ev) {
+  const status = String(ev?.status || "").trim();
+  const desc = String(ev?.description || "").trim();
+  const codeLike =
+    !status ||
+    status.length <= 4 ||
+    (/^[A-Z0-9_-]+$/i.test(status) && status.length <= 8);
+  if (desc && codeLike) return formatShippingStatusLabel(desc) || desc;
+  if (status) return formatShippingStatusLabel(status) || status;
+  if (desc) return formatShippingStatusLabel(desc) || desc;
+  return "Update";
+}
+
+function dedupeTimelineEvents(events) {
+  const out = [];
+  for (const ev of events) {
+    const t = ev.at ? Date.parse(ev.at) : NaN;
+    const isDup = out.some((prev) => {
+      const sameTitle =
+        String(prev.title || "").toLowerCase() ===
+        String(ev.title || "").toLowerCase();
+      const sameDetail =
+        String(prev.detail || "").toLowerCase() ===
+        String(ev.detail || "").toLowerCase();
+      if (!sameTitle || !sameDetail) return false;
+      const tp = prev.at ? Date.parse(prev.at) : NaN;
+      if (Number.isFinite(t) && Number.isFinite(tp)) {
+        return Math.abs(t - tp) <= 2 * 60 * 1000;
+      }
+      return (
+        String(prev.location || "").toLowerCase() ===
+        String(ev.location || "").toLowerCase()
+      );
+    });
+    if (!isDup) out.push(ev);
+  }
+  return out;
+}
+
+/**
+ * Prefer live carrier scans; else milestone timestamps already on the order.
+ * Never invents fake courier history. Dedupes noisy provider repeats.
+ */
+function buildShippingTimeline(order) {
+  const scans = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
+  if (scans.length > 0) {
+    const mapped = scans.map((ev) => {
+      const title = resolveTrackTitle(ev);
+      const detailRaw = String(ev.description || "").trim();
+      const detail =
+        detailRaw &&
+        detailRaw.toLowerCase() !== String(title).toLowerCase()
+          ? detailRaw
+          : null;
+      return {
+        title,
+        code:
+          ev.status &&
+          String(ev.status).trim().toLowerCase() !== title.toLowerCase()
+            ? String(ev.status).trim()
+            : null,
+        detail,
+        location: ev.location || null,
+        at: ev.at || null,
+        hasDetails: Boolean(
+          (detailRaw &&
+            detailRaw.toLowerCase() !== String(title).toLowerCase()) ||
+            ev.location ||
+            (ev.status &&
+              String(ev.status).trim().toLowerCase() !== title.toLowerCase())
+        ),
+      };
+    });
+    return dedupeTimelineEvents(mapped);
+  }
+  const milestones = [];
+  if (order.deliveredAt) {
+    milestones.push({
+      title: "Delivered",
+      code: null,
+      detail: null,
+      location: null,
+      at: order.deliveredAt,
+      hasDetails: false,
+    });
+  }
+  if (order.outForDeliveryAt) {
+    milestones.push({
+      title: "Out for delivery",
+      code: null,
+      detail: null,
+      location: null,
+      at: order.outForDeliveryAt,
+      hasDetails: false,
+    });
+  }
+  if (order.shippedAt) {
+    milestones.push({
+      title: "Shipped",
+      code: null,
+      detail: null,
+      location: null,
+      at: order.shippedAt,
+      hasDetails: false,
+    });
+  }
+  return milestones;
+}
+
 const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
   const { addToast } = useStore();
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedAwb, setCopiedAwb] = useState(false);
   const [isZoomingImage, setIsZoomingImage] = useState(false);
-<<<<<<< HEAD
   const [labelBusy, setLabelBusy] = useState(false);
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
+  const [expandedTrackKey, setExpandedTrackKey] = useState(null);
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const lastOrderRef = useRef(propOrder);
   if (propOrder) {
     lastOrderRef.current = propOrder;
   }
   const order = propOrder || lastOrderRef.current;
+
+  useEffect(() => {
+    setExpandedTrackKey(null);
+    setTimelineOpen(false);
+  }, [order?.orderNumber, order?.id, isOpen]);
+
   if (!order) return null;
-<<<<<<< HEAD
 
   const labelAvailable = Boolean(
     order.labelAvailable || order.awbCode || order.trackingNumber
   );
 
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const handleCopyOrderNumber = () => {
     navigator.clipboard.writeText(order.orderNumber);
     setCopiedId(true);
@@ -63,6 +183,18 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
       message: `${order.orderNumber} copied to clipboard.`,
     });
     setTimeout(() => setCopiedId(false), 2e3);
+  };
+  const handleCopyAwb = () => {
+    const awb = order.awbCode || order.trackingNumber;
+    if (!awb) return;
+    navigator.clipboard.writeText(awb);
+    setCopiedAwb(true);
+    addToast({
+      type: "info",
+      title: "AWB Copied",
+      message: `${awb} copied to clipboard.`,
+    });
+    setTimeout(() => setCopiedAwb(false), 2e3);
   };
   const handleDownloadPDF = () => {
     try {
@@ -96,7 +228,6 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
       });
     }
   };
-<<<<<<< HEAD
   const handleDownloadShippingLabel = async () => {
     if (!labelAvailable) {
       addToast({
@@ -124,8 +255,6 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
       setLabelBusy(false);
     }
   };
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const handleDownloadImage = async () => {
     addToast({
       type: "info",
@@ -277,6 +406,252 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
             ))}
           </div>
         </div>
+
+        {/* Shipping / Tracking — real carrier status (read-only from shipmentInfo) */}
+        {(() => {
+          const awb = order.awbCode || order.trackingNumber;
+          const shippingTimeline = buildShippingTimeline(order);
+          const liveStatus =
+            formatShippingStatusLabel(order.providerStatus) ||
+            formatShippingStatusLabel(
+              ["shipped", "delivered"].includes(order.status)
+                ? order.orderStatusRaw || order.status
+                : null
+            ) ||
+            (shippingTimeline[0]?.title ?? null);
+          const hasTrackingSignal = Boolean(
+            awb ||
+              order.providerStatus ||
+              order.shippedAt ||
+              order.deliveredAt ||
+              shippingTimeline.length
+          );
+
+          return (
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-soft">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <Navigation className="w-3.5 h-3.5 text-brand-600" />
+                  Shipping & Tracking
+                </h4>
+                {liveStatus && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-blue-50 text-blue-800 border border-blue-200/80">
+                    <Truck className="w-3 h-3" />
+                    {liveStatus}
+                  </span>
+                )}
+              </div>
+
+              {!hasTrackingSignal ? (
+                <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600">
+                  <Package className="w-5 h-5 shrink-0 text-slate-400 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">
+                      Tracking not available yet
+                    </p>
+                    <p className="text-xs mt-1 leading-relaxed text-slate-500">
+                      AWB and live courier updates appear here after admin
+                      assigns shipment and the carrier starts scanning.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                      <span className="text-[10px] font-semibold uppercase text-slate-400 block mb-1">
+                        AWB / Tracking No.
+                      </span>
+                      {awb ? (
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-sm font-bold text-slate-900 truncate">
+                            {awb}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleCopyAwb}
+                            className="p-1 rounded-md text-slate-400 hover:text-slate-700 transition-colors shrink-0"
+                            title="Copy AWB"
+                          >
+                            {copiedAwb ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-sm text-slate-400 font-medium">
+                          Pending assignment
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
+                      <span className="text-[10px] font-semibold uppercase text-slate-400 block mb-1">
+                        Courier
+                      </span>
+                      <span className="text-sm font-semibold text-slate-800">
+                        {order.shippingCarrier ||
+                          order.shippingProvider ||
+                          "—"}
+                      </span>
+                      {order.estimatedDelivery && (
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          ETA: {String(order.estimatedDelivery)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {shippingTimeline.length > 0 ? (
+                    <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50/40">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTimelineOpen((v) => {
+                            const next = !v;
+                            if (!next) setExpandedTrackKey(null);
+                            return next;
+                          });
+                        }}
+                        className="w-full flex items-center justify-between gap-3 px-3.5 py-3 text-left hover:bg-slate-50 transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            Tracking timeline
+                          </p>
+                          <p className="text-sm font-semibold text-slate-900 truncate mt-0.5">
+                            {shippingTimeline[0]?.title || "Shipment updates"}
+                            <span className="text-slate-400 font-medium">
+                              {" "}
+                              · {shippingTimeline.length} update
+                              {shippingTimeline.length === 1 ? "" : "s"}
+                            </span>
+                          </p>
+                        </div>
+                        <ChevronDown
+                          className={`w-5 h-5 shrink-0 text-slate-400 transition-transform ${
+                            timelineOpen ? "rotate-180 text-brand-600" : ""
+                          }`}
+                        />
+                      </button>
+
+                      {timelineOpen && (
+                        <div className="px-3 pb-3 pt-1 border-t border-slate-200/80 bg-white">
+                          <p className="text-[10px] text-slate-400 font-medium mb-2.5 px-0.5">
+                            Tap a row for details
+                          </p>
+                          <ol className="relative space-y-2">
+                            <div
+                              className="absolute left-[15px] top-3 bottom-3 w-px bg-gradient-to-b from-brand-400 via-slate-200 to-slate-100"
+                              aria-hidden
+                            />
+                            {shippingTimeline.map((ev, i) => {
+                              const rowKey = `${ev.title}|${ev.at || i}|${i}`;
+                              const isOpenRow = expandedTrackKey === rowKey;
+                              const canExpand = Boolean(
+                                ev.hasDetails ||
+                                  ev.detail ||
+                                  ev.location ||
+                                  ev.code
+                              );
+                              return (
+                                <li key={rowKey} className="relative pl-9">
+                                  <span
+                                    className={`absolute left-2 top-3.5 w-3 h-3 rounded-full border-2 shrink-0 z-10 ${
+                                      i === 0
+                                        ? "bg-brand-600 border-white shadow-[0_0_0_3px_rgba(79,70,229,0.25)]"
+                                        : "bg-white border-slate-300"
+                                    }`}
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={!canExpand}
+                                    onClick={() =>
+                                      setExpandedTrackKey((prev) =>
+                                        prev === rowKey ? null : rowKey
+                                      )
+                                    }
+                                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-all ${
+                                      i === 0
+                                        ? "border-brand-200 bg-brand-50/60"
+                                        : "border-slate-200/80 bg-white"
+                                    } ${
+                                      canExpand
+                                        ? "hover:border-brand-300 hover:shadow-sm cursor-pointer"
+                                        : "cursor-default"
+                                    } ${isOpenRow ? "ring-2 ring-brand-100 border-brand-300" : ""}`}
+                                  >
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <p
+                                          className={`text-sm font-bold truncate ${
+                                            i === 0
+                                              ? "text-brand-800"
+                                              : "text-slate-900"
+                                          }`}
+                                        >
+                                          {ev.title}
+                                        </p>
+                                        {ev.at && (
+                                          <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                                            {formatDateTime(ev.at)}
+                                          </p>
+                                        )}
+                                      </div>
+                                      {canExpand && (
+                                        <ChevronDown
+                                          className={`w-4 h-4 shrink-0 text-slate-400 mt-0.5 transition-transform ${
+                                            isOpenRow
+                                              ? "rotate-180 text-brand-600"
+                                              : ""
+                                          }`}
+                                        />
+                                      )}
+                                    </div>
+
+                                    {isOpenRow && canExpand && (
+                                      <div className="mt-2.5 pt-2.5 border-t border-slate-200/80 space-y-1.5">
+                                        {ev.code && (
+                                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                            Code:{" "}
+                                            <span className="text-slate-700 font-mono">
+                                              {ev.code}
+                                            </span>
+                                          </p>
+                                        )}
+                                        {ev.detail && (
+                                          <p className="text-xs text-slate-600 leading-relaxed">
+                                            {ev.detail}
+                                          </p>
+                                        )}
+                                        {ev.location && (
+                                          <p className="text-[11px] text-slate-500 flex items-start gap-1">
+                                            <MapPin className="w-3 h-3 shrink-0 mt-0.5 text-brand-500" />
+                                            <span>{ev.location}</span>
+                                          </p>
+                                        )}
+                                      </div>
+                                    )}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Carrier scan history will show here once tracking updates
+                      sync from the shipping partner.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Product Details Card with Image Preview and Zoom */}
         <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-soft space-y-4">
@@ -537,7 +912,6 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
         )}
 
         {/* Download Actions */}
-<<<<<<< HEAD
         <div className="pt-2 border-t border-slate-200 space-y-3">
           <button
             type="button"
@@ -588,24 +962,6 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
               <span>Export CSV</span>
             </button>
           </div>
-=======
-        <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row gap-3">
-          <button
-            onClick={handleDownloadPDF}
-            className="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold shadow-soft flex items-center justify-center gap-2 text-xs transition-colors"
-          >
-            <FileText className="w-4 h-4" />
-            <span>Download PDF Details</span>
-          </button>
-
-          <button
-            onClick={handleDownloadCSV}
-            className="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold flex items-center justify-center gap-2 text-xs transition-colors"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            <span>Export CSV</span>
-          </button>
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
         </div>
       </div>
     </Drawer>

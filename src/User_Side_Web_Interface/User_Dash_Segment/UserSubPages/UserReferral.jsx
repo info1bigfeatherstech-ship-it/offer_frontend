@@ -19,7 +19,6 @@ import {
   generateMyReferralCode,
 } from "../../../SERVICES/loyaltyReferralApi";
 
-<<<<<<< HEAD
 /** Accept only RF-xxx style codes — never API status strings like REFERRAL_ME_OK. */
 const pickReferralCode = (payload) => {
   const candidates = [payload?.referralCode, payload?.code];
@@ -39,8 +38,6 @@ const pickReferralCode = (payload) => {
   return null;
 };
 
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 const UserReferral = () => {
   const [dashboard, setDashboard] = useState(null);
   const [settings, setSettings] = useState(null);
@@ -82,14 +79,7 @@ const UserReferral = () => {
     }
   };
 
-<<<<<<< HEAD
   const referralCode = pickReferralCode(dashboard);
-=======
-  const referralCode =
-    typeof dashboard?.code === "string"
-      ? dashboard.code
-      : dashboard?.code?.code || null;
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const activeSettings = dashboard?.settings || settings;
   const referralEnabled = activeSettings?.enabled !== false;
   const discountValue = activeSettings?.discountValue ?? 8;
@@ -98,10 +88,7 @@ const UserReferral = () => {
   const shareMessage = referralCode
     ? `Use my code ${referralCode} to get ${discountValue}% off your order at ${siteUrl}`
     : "";
-<<<<<<< HEAD
   const activity = Array.isArray(dashboard?.activity) ? dashboard.activity : [];
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 
   const handleCopy = async () => {
     if (!referralCode) return;
@@ -294,7 +281,6 @@ const UserReferral = () => {
         </div>
       </div>
 
-<<<<<<< HEAD
       {/* Recent referrals — name only */}
       {activity.length > 0 && (
         <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
@@ -330,8 +316,6 @@ const UserReferral = () => {
         </div>
       )}
 
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
       {/* Program Rules */}
       <div className="bg-amber-50/60 border border-amber-100 rounded-2xl p-5 space-y-2">
         <h3 className="text-xs font-black uppercase tracking-widest text-amber-900">

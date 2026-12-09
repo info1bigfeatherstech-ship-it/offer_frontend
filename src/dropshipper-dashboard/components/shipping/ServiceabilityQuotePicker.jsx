@@ -30,10 +30,7 @@ import { formatCurrency, calculateDeliveryDate } from "../../utils/formatters";
 const ServiceabilityQuotePicker = ({
   customerPincode,
   onCustomerPincodeChange,
-<<<<<<< HEAD
   hideCustomerPincodeInput = false,
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   warehouses,
   warehousePincode = DEFAULT_WAREHOUSE_PINCODE,
   onWarehousePincodeChange,
@@ -196,45 +193,24 @@ const ServiceabilityQuotePicker = ({
           </div>
         </div>}
 
-<<<<<<< HEAD
       <div className={warehouses && warehouses.length > 0 ? "grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1" : "pt-1"}>
         {warehouses && warehouses.length > 0 && (
           <div className={`${hideCustomerPincodeInput ? "sm:col-span-8" : "sm:col-span-6"} space-y-1.5`}>
-=======
-      {
-    /* Pincode Input Row */
-  }
-      <div className={warehouses && warehouses.length > 0 ? "grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1" : "pt-1"}>
-        {
-    /* Origin Hub - Only displayed if provided dynamically from backend */
-  }
-        {warehouses && warehouses.length > 0 && <div className="sm:col-span-6 space-y-1.5">
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
             <label className="text-xs font-medium text-slate-700 flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-slate-400" />
               <span>Dispatch Warehouse</span>
             </label>
             <Select
-<<<<<<< HEAD
               value={internalWarehousePin}
               onValueChange={(val) => {
                 setInternalWarehousePin(val);
                 if (onWarehousePincodeChange) onWarehousePincodeChange(val);
               }}
             >
-=======
-    value={internalWarehousePin}
-    onValueChange={(val) => {
-      setInternalWarehousePin(val);
-      if (onWarehousePincodeChange) onWarehousePincodeChange(val);
-    }}
-  >
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
               <SelectTrigger className="w-full text-xs h-9 rounded-xl bg-slate-50 border-slate-200 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium">
                 <SelectValue placeholder="Select warehouse hub" />
               </SelectTrigger>
               <SelectContent className="bg-white rounded-xl shadow-lg border-slate-200">
-<<<<<<< HEAD
                 {warehouses.map((hub) => (
                   <SelectItem key={hub.pincode} value={hub.pincode} className="text-xs">
                     {hub.pincode} — {hub.name}
@@ -303,49 +279,6 @@ const ServiceabilityQuotePicker = ({
             </div>
           </div>
         )}
-=======
-                {warehouses.map((hub) => <SelectItem key={hub.pincode} value={hub.pincode} className="text-xs">
-                    {hub.pincode} — {hub.name}
-                  </SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>}
-
-        {
-    /* Customer Pincode Input */
-  }
-        <div className={warehouses && warehouses.length > 0 ? "sm:col-span-6 space-y-1.5" : "space-y-1.5"}>
-          <label className="text-xs font-medium text-slate-700 flex items-center justify-between">
-            <span className="flex items-center gap-1">
-              <Truck className="w-3.5 h-3.5 text-slate-400" />
-              <span>Customer Delivery Pincode</span>
-            </span>
-            <span className="text-[10px] text-slate-400">6 digits</span>
-          </label>
-          <div className="flex gap-2">
-            <Input
-    type="text"
-    maxLength={6}
-    placeholder="e.g. 110001"
-    value={customerPincode}
-    onChange={(e) => {
-      const cleaned = e.target.value.replace(/[^\d]/g, "").slice(0, 6);
-      if (onCustomerPincodeChange) onCustomerPincodeChange(cleaned);
-    }}
-    className="text-xs font-mono font-bold tracking-wider h-9 bg-slate-50 focus:bg-white flex-1"
-  />
-            <Button
-    type="button"
-    size="sm"
-    onClick={handleCheckServiceability}
-    disabled={isLoading || customerPincode.trim().length !== 6}
-    className="h-9 px-4 text-xs font-semibold gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
-  >
-              {isLoading ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <span>Check Rates</span>}
-            </Button>
-          </div>
-        </div>
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
       </div>
 
       {
@@ -454,11 +387,7 @@ const ServiceabilityQuotePicker = ({
                   </Badge>
                 </div>
                 <p className="text-rose-700 text-xs">
-<<<<<<< HEAD
                   No active courier partner can deliver to this destination PIN from the selected origin warehouse.
-=======
-                  No active courier partner can deliver to this destination pincod from the selected origin warehouse.
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                 </p>
               </div>
             </div>}

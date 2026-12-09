@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "../../store/useStore";
-import { downloadProductImage } from "../../utils/exportUtils";
+import { collectProductImages, downloadProductImage } from "../../utils/exportUtils";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import {
@@ -16,21 +16,14 @@ import {
   MessageCircle
 } from "lucide-react";
 import { shareProductToWhatsApp } from "../../utils/whatsappShare";
-const DEFAULT_FALLBACK_IMAGE = "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80";
+import { productsService } from "../../services/productsService";
 const ProductImageDownloadModal = ({
   product,
   isOpen,
   onClose
 }) => {
   const addToast = useStore((state) => state.addToast);
-  const rawImages = product ? [
-    ...Array.isArray(product.images) && product.images.length > 0 ? product.images : [],
-    product.thumbnail
-  ].filter(Boolean) : [];
-  const images = Array.from(new Set(rawImages));
-  if (images.length === 0 && product) {
-    images.push(DEFAULT_FALLBACK_IMAGE);
-  }
+  const images = product ? collectProductImages(product) : [];
   const [selectedIndices, setSelectedIndices] = useState(() => {
     return new Set(images.map((_, idx) => idx));
   });
@@ -94,7 +87,7 @@ const ProductImageDownloadModal = ({
       const success = await downloadProductImage(
         url,
         `${product.sku}_image_${index + 1}`,
-        product.thumbnail || DEFAULT_FALLBACK_IMAGE
+        product.thumbnail || null
       );
       if (success) {
         addToast({
@@ -134,7 +127,7 @@ const ProductImageDownloadModal = ({
       const ok = await downloadProductImage(
         images[idx],
         `${product.sku}_image_${idx + 1}`,
-        product.thumbnail || DEFAULT_FALLBACK_IMAGE
+        product.thumbnail || null
       );
       if (ok) successCount++;
       if (i < sortedIndices.length - 1) {
@@ -173,7 +166,7 @@ const ProductImageDownloadModal = ({
       const ok = await downloadProductImage(
         images[i],
         `${product.sku}_image_${i + 1}`,
-        product.thumbnail || DEFAULT_FALLBACK_IMAGE
+        product.thumbnail || null
       );
       if (ok) successCount++;
       if (i < images.length - 1) {
@@ -201,8 +194,9 @@ const ProductImageDownloadModal = ({
       message: `Fetching ${selectedImages.length} image(s) for WhatsApp...`
     });
     try {
-      const ok = await shareProductToWhatsApp(product, {
-        images: selectedImages,
+      const enriched = await productsService.enrichProductForExport(product);
+      const ok = await shareProductToWhatsApp(enriched, {
+        images: selectedImages.length ? selectedImages : collectProductImages(enriched),
         onToast: (toast) => addToast(toast)
       });
       if (ok) {
@@ -320,7 +314,7 @@ const ProductImageDownloadModal = ({
         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         loading="lazy"
         onError={(e) => {
-          e.target.src = DEFAULT_FALLBACK_IMAGE;
+          e.target.style.display = "none";
         }}
       />
 

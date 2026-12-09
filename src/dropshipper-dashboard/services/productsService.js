@@ -1,6 +1,7 @@
 import { apiFetch } from "../lib/api";
 import { useStore } from "../store/useStore";
 import { mockProducts } from "../data/mockProducts";
+import { sanitizeSpecValue } from "../utils/shippingWeight";
 function asNumber(val, fallback = 0) {
   const n = Number(val);
   return Number.isFinite(n) ? n : fallback;
@@ -25,110 +26,159 @@ function normalizeProduct(raw) {
   if (!raw) return {};
   const variants = Array.isArray(raw.variants) ? raw.variants : [];
   const primaryVariant = variants[0] || {};
-  let categoryName = "General";
+  let categoryName = "";
   let categoryId = "";
   if (typeof raw.category === "object" && raw.category !== null) {
-    categoryName = raw.category.name || raw.category.slug || "General";
-    categoryId = raw.category.id || raw.category._id || "";
+    categoryName = raw.category.name || raw.category.slug || "";
+    categoryId = String(raw.category.id || raw.category._id || "");
   } else if (typeof raw.category === "string" && raw.category.trim()) {
     categoryName = raw.category.trim();
     categoryId = raw.categoryId || "";
   } else if (typeof primaryVariant.category === "object" && primaryVariant.category !== null) {
-    categoryName = primaryVariant.category.name || primaryVariant.category.slug || "General";
-    categoryId = primaryVariant.category.id || primaryVariant.category._id || "";
+    categoryName = primaryVariant.category.name || primaryVariant.category.slug || "";
+    categoryId = String(primaryVariant.category.id || primaryVariant.category._id || "");
   } else if (typeof primaryVariant.category === "string" && primaryVariant.category.trim()) {
     categoryName = primaryVariant.category.trim();
   }
-  const sku = raw.sku || primaryVariant.sku || primaryVariant.productCode || raw.productCode || (raw.id ? `SKU-${String(raw.id).slice(-6).toUpperCase()}` : "SKU-INVENTORY");
-  const dropshipPrice = Number(
-    raw.dropshipPrice ?? primaryVariant.dropshipPrice ?? raw.dropshipPriceMin ?? raw.dropshipPriceMax ?? raw.costEstimate ?? 0
+
+  const productCode = String(
+    raw.productCode || primaryVariant.productCode || ""
+  ).trim();
+  const sku = String(
+    raw.sku ||
+      primaryVariant.sku ||
+      productCode ||
+      (raw.id ? `SKU-${String(raw.id).slice(-6).toUpperCase()}` : "")
+  ).trim();
+
+  const dropshipPrice = asNumber(
+    raw.dropshipPrice ??
+      primaryVariant.dropshipPrice ??
+      raw.dropshipPriceMin ??
+      raw.dropshipPriceMax ??
+      0
   );
-  const suggestedRetailPrice = Number(
-<<<<<<< HEAD
-    raw.suggestedRetailPrice ?? primaryVariant.suggestedRetailPrice ?? 0
-  ) || (dropshipPrice > 0 ? Math.round(dropshipPrice * 1.5) : 0);
-=======
-    raw.suggestedRetailPrice ?? primaryVariant.suggestedRetailPrice ?? (dropshipPrice > 0 ? Math.round(dropshipPrice * 1.5) : 0)
+  const msrp = asNumber(
+    raw.suggestedRetailPrice ?? primaryVariant.suggestedRetailPrice,
+    0
   );
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
-  const stock = Number(
-    raw.stock ?? primaryVariant.quantity ?? primaryVariant.stock ?? (raw.trackInventory === false ? 999 : 0)
-  );
-  let stockStatus = raw.stockStatus || primaryVariant.stockStatus;
-  if (!stockStatus) {
+
+  const trackInventory = primaryVariant.trackInventory !== false && raw.trackInventory !== false;
+  const stock = trackInventory
+    ? asNumber(raw.stock ?? primaryVariant.quantity ?? primaryVariant.stock, 0)
+    : null;
+  let stockStatus = raw.stockStatus || primaryVariant.stockStatus || null;
+  if (!stockStatus && trackInventory && stock != null) {
     if (stock > 5) stockStatus = "in_stock";
     else if (stock > 0) stockStatus = "low_stock";
     else stockStatus = "out_of_stock";
+  } else if (!stockStatus && !trackInventory) {
+    stockStatus = "in_stock";
   }
-  const fallbackImg = "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80";
-  const thumbnail = raw.thumbnail || primaryVariant.thumbnail || Array.isArray(primaryVariant.images) && primaryVariant.images[0] || Array.isArray(raw.images) && raw.images[0] || fallbackImg;
-  let images = [];
-  if (Array.isArray(raw.images) && raw.images.length > 0) {
-    images = raw.images;
-  } else if (Array.isArray(primaryVariant.images) && primaryVariant.images.length > 0) {
-    images = primaryVariant.images;
-  } else if (Array.isArray(primaryVariant.imageDetails) && primaryVariant.imageDetails.length > 0) {
-    images = primaryVariant.imageDetails.map((img) => typeof img === "string" ? img : img?.url).filter(Boolean);
-  }
-  if (images.length === 0) {
-    images = [thumbnail];
-  }
-  const shippingInfo = primaryVariant.shipping || raw.shipping || primaryVariant.downloadPack?.shipping;
+
+  const images = imageList(
+    raw.images,
+    raw.thumbnail,
+    primaryVariant.images,
+    primaryVariant.imageDetails,
+    primaryVariant.thumbnail,
+    ...(variants || []).flatMap((v) => [v?.images, v?.thumbnail, v?.imageDetails])
+  );
+  const thumbnail = raw.thumbnail || primaryVariant.thumbnail || images[0] || null;
+
+  const shippingInfo =
+    primaryVariant.shipping ||
+    raw.shipping ||
+    primaryVariant.downloadPack?.shipping ||
+    {};
   const weightKg = shippingInfo?.weightKg ?? shippingInfo?.weight;
   const lengthCm = shippingInfo?.lengthCm ?? shippingInfo?.dimensions?.length;
   const widthCm = shippingInfo?.widthCm ?? shippingInfo?.dimensions?.width;
   const heightCm = shippingInfo?.heightCm ?? shippingInfo?.dimensions?.height;
-  const weightStr = weightKg != null ? `${weightKg}kg` : raw.specs?.weight || "0.5kg";
-  const dimensionsStr = lengthCm != null && widthCm != null && heightCm != null ? `${lengthCm} x ${widthCm} x ${heightCm} cm` : raw.specs?.dimensions || "15 x 10 x 5 cm";
+
+  const weightStr =
+    weightKg != null && weightKg !== ""
+      ? `${weightKg} kg`
+      : sanitizeSpecValue(raw.specs?.weight);
+  const dimensionsStr =
+    lengthCm != null && widthCm != null && heightCm != null
+      ? `${lengthCm} x ${widthCm} x ${heightCm} cm`
+      : sanitizeSpecValue(raw.specs?.dimensions);
+
   const specs = {
     weight: weightStr,
     dimensions: dimensionsStr,
-    material: raw.specs?.material || "Supplier Assured Grade",
-    origin: raw.specs?.origin || "India",
-    fulfillmentTime: raw.specs?.fulfillmentTime || "24-48 Hours",
-    warranty: raw.specs?.warranty || "Supplier Assured"
+    material: sanitizeSpecValue(raw.specs?.material),
+    origin: sanitizeSpecValue(raw.specs?.origin),
+    fulfillmentTime: sanitizeSpecValue(raw.specs?.fulfillmentTime),
+    warranty: sanitizeSpecValue(raw.specs?.warranty),
+    lengthCm: lengthCm != null ? asNumber(lengthCm, null) : null,
+    widthCm: widthCm != null ? asNumber(widthCm, null) : null,
+    heightCm: heightCm != null ? asNumber(heightCm, null) : null,
+    weightKg: weightKg != null ? asNumber(weightKg, null) : null
   };
+
+  const attributes = Array.isArray(raw.attributes)
+    ? raw.attributes
+    : Array.isArray(primaryVariant.attributes)
+      ? primaryVariant.attributes
+      : [];
+
   const id = String(raw.id || raw._id || primaryVariant.productId || "");
   const slug = raw.slug || primaryVariant.productSlug || id;
-  const name = raw.name || raw.title || primaryVariant.productName || primaryVariant.title || "Untitled Product";
-  const description = raw.description || primaryVariant.description || raw.title || primaryVariant.title || "Supplier verified dropship inventory.";
-  const features = Array.isArray(raw.features) && raw.features.length > 0 ? raw.features : [
-    "Factory Direct Dropship Pricing",
-    "Verified Express Courier Dispatch",
-    "Commercial Packaging & Protection",
-    "Fast Dispatch from Warehouse"
-  ];
-  const tags = Array.isArray(raw.tags) && raw.tags.length > 0 ? raw.tags : [categoryName.toLowerCase(), "dropship", "wholesale"];
+  const name = String(
+    raw.name || raw.title || primaryVariant.productName || primaryVariant.title || ""
+  ).trim();
+  const title = String(raw.title || primaryVariant.title || name || "").trim();
+  const description = String(
+    raw.description || primaryVariant.description || ""
+  ).trim();
+  const features = Array.isArray(raw.features)
+    ? raw.features.map((f) => String(f).trim()).filter(Boolean)
+    : [];
+  const tags = Array.isArray(raw.tags)
+    ? raw.tags.map((t) => String(t).trim()).filter(Boolean)
+    : [];
+
   return {
     id,
     _id: id,
     slug,
-    name,
-    sku,
-    category: categoryName,
-    categoryId,
+    name: name || title || "Product",
+    title: title || name || "Product",
+    sku: sku || productCode || id,
+    productCode: productCode || null,
+    brand: raw.brand || primaryVariant.brand || null,
+    category: categoryName || null,
+    categoryId: categoryId || null,
     dropshipPrice,
-    suggestedRetailPrice,
-    costEstimate: Number(raw.costEstimate || dropshipPrice),
-    stock,
-    stockStatus,
+    suggestedRetailPrice: msrp,
+    costEstimate: asNumber(raw.costEstimate, dropshipPrice),
+    stock: stock == null ? 0 : stock,
+    stockStatus: stockStatus || "out_of_stock",
     images,
     thumbnail,
     description,
     features,
+    attributes: attributes
+      .filter((a) => a && (a.key || a.name) && a.value != null)
+      .map((a) => ({
+        key: String(a.key || a.name).trim(),
+        value: String(a.value).trim()
+      })),
     specs,
+    hsnCode: raw.hsnCode || primaryVariant.hsnCode || null,
+    gstRate: raw.gstRate != null ? raw.gstRate : primaryVariant.gstRate ?? null,
+    isFragile:
+      raw.isFragile === true || primaryVariant.isFragile === true ? true : raw.isFragile === false ? false : null,
     tags,
-    rating: Number(raw.rating || 4.8),
-    reviewCount: Number(raw.reviewCount || 18),
-<<<<<<< HEAD
+    rating: raw.rating != null ? asNumber(raw.rating, null) : null,
+    reviewCount: raw.reviewCount != null ? asNumber(raw.reviewCount, null) : null,
     createdAt:
       raw.createdAt ||
       raw.updatedAt ||
       primaryVariant.createdAt ||
-      (/* @__PURE__ */ new Date()).toISOString()
-=======
-    createdAt: raw.createdAt || primaryVariant.createdAt || (/* @__PURE__ */ new Date()).toISOString()
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
+      null
   };
 }
 const productsService = {
@@ -159,20 +209,14 @@ const productsService = {
     const primaryUrl = `/api/dropshipper/catalog/products?${queryString}`;
     const fallbackUrl = `/api/dropshipper/catalog/products?${queryString}`;
     let rawList = [];
-<<<<<<< HEAD
     let apiOk = false;
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
     try {
       let response = await apiFetch(primaryUrl);
       if (!response.ok) {
         response = await apiFetch(fallbackUrl);
       }
       if (response.ok) {
-<<<<<<< HEAD
         apiOk = true;
-=======
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
         const data = await response.json();
         rawList = Array.isArray(data) ? data : data.products || data.data || [];
       } else {
@@ -182,12 +226,8 @@ const productsService = {
       console.warn("Failed to fetch from backend catalog API:", err);
     }
     let items = rawList.map(normalizeProduct);
-<<<<<<< HEAD
     // Only use mocks when API is unreachable — empty catalog must stay empty
     if (items.length === 0 && !apiOk) {
-=======
-    if (items.length === 0) {
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
       items = mockProducts.map(normalizeProduct);
     }
     if (categoryParam && categoryParam !== "all" && !isObjectId) {
@@ -300,6 +340,7 @@ const productsService = {
   },
   /**
    * GET /catalog/variants/:productCode/download-pack
+   * Full API pack for catalogue PDF / CSV / WhatsApp — no invented fields.
    */
   async getDownloadPack(productCode) {
     if (!productCode) return null;
@@ -312,19 +353,181 @@ const productsService = {
       if (response.ok) {
         const data = await response.json();
         const pack = data.pack || data.downloadPack || data;
-        const images = imageList(pack.images || data.images);
+        const productMeta = data.product || {};
+        const shipping = pack.shipping || {};
+        const images = imageList(pack.images, data.images);
+        const weightKg = shipping.weightKg ?? shipping.weight;
+        const lengthCm = shipping.lengthCm ?? shipping.dimensions?.length;
+        const widthCm = shipping.widthCm ?? shipping.dimensions?.width;
+        const heightCm = shipping.heightCm ?? shipping.dimensions?.height;
         return {
           productCode: String(pack.productCode || productCode),
           images,
-          zipUrl: pack.zipUrl,
-          title: String(pack.title || pack.productName || ""),
-          description: String(pack.description || "")
+          zipUrl: pack.zipUrl || null,
+          name: String(pack.productName || productMeta.name || "").trim(),
+          title: String(pack.title || pack.productName || productMeta.title || "").trim(),
+          description: String(pack.description || productMeta.description || "").trim(),
+          dropshipPrice: asNumber(pack.dropshipPrice, 0),
+          suggestedRetailPrice: asNumber(pack.suggestedRetailPrice, 0),
+          attributes: Array.isArray(pack.attributes)
+            ? pack.attributes
+                .filter((a) => a && a.key && a.value != null)
+                .map((a) => ({ key: String(a.key), value: String(a.value) }))
+            : [],
+          shipping: {
+            weightKg: weightKg != null ? asNumber(weightKg, null) : null,
+            lengthCm: lengthCm != null ? asNumber(lengthCm, null) : null,
+            widthCm: widthCm != null ? asNumber(widthCm, null) : null,
+            heightCm: heightCm != null ? asNumber(heightCm, null) : null
+          },
+          brand: productMeta.brand || null,
+          hsnCode: productMeta.hsnCode || null,
+          gstRate: productMeta.gstRate != null ? productMeta.gstRate : null,
+          isFragile: productMeta.isFragile === true ? true : productMeta.isFragile === false ? false : null
         };
       }
     } catch (e) {
       console.warn("Failed to fetch download-pack from catalog backend", e);
     }
     return null;
+  },
+
+  /**
+   * Merge live download-pack / slug detail onto a list card product before export/share.
+   * API-only — never invents catalogue copy or placeholder images.
+   */
+  async enrichProductForExport(product) {
+    if (!product || typeof product !== "object") return product;
+    const rawCode = String(product.productCode || product.sku || "").trim();
+    const codeCandidates = Array.from(
+      new Set(
+        [rawCode, rawCode.replace(/^SKU-/i, ""), product.sku, product.productCode]
+          .map((c) => String(c || "").trim())
+          .filter(Boolean)
+      )
+    );
+    let pack = null;
+    for (const code of codeCandidates) {
+      pack = await this.getDownloadPack(code);
+      if (pack) break;
+    }
+    let detail = null;
+    if (product.slug) {
+      detail = await this.getProductBySlug(product.slug);
+    }
+
+    const images = imageList(
+      pack?.images,
+      detail?.images,
+      product.images,
+      product.thumbnail
+    );
+    const shipping = pack?.shipping || {};
+    const weightKg =
+      shipping.weightKg ?? detail?.specs?.weightKg ?? product.specs?.weightKg;
+    const lengthCm =
+      shipping.lengthCm ?? detail?.specs?.lengthCm ?? product.specs?.lengthCm;
+    const widthCm =
+      shipping.widthCm ?? detail?.specs?.widthCm ?? product.specs?.widthCm;
+    const heightCm =
+      shipping.heightCm ?? detail?.specs?.heightCm ?? product.specs?.heightCm;
+
+    // Strip legacy invented placeholders from older FE normalizers
+    const isFakeDim = (v) =>
+      /^15\s*x\s*10\s*x\s*5\s*cm$/i.test(String(v || "").trim());
+    const isFakeWeight = (v) => /^0\.5\s*kg$/i.test(String(v || "").trim());
+    const isFakeMaterial = (v) =>
+      /supplier assured grade/i.test(String(v || "").trim());
+    const isFakeWarranty = (v) =>
+      /^supplier assured$/i.test(String(v || "").trim());
+    const weightStr =
+      weightKg != null
+        ? `${weightKg} kg`
+        : detail?.specs?.weight && !isFakeWeight(detail.specs.weight)
+          ? detail.specs.weight
+          : product.specs?.weight && !isFakeWeight(product.specs.weight)
+            ? product.specs.weight
+            : null;
+    const dimensionsStr =
+      lengthCm != null && widthCm != null && heightCm != null
+        ? `${lengthCm} x ${widthCm} x ${heightCm} cm`
+        : detail?.specs?.dimensions && !isFakeDim(detail.specs.dimensions)
+          ? detail.specs.dimensions
+          : product.specs?.dimensions && !isFakeDim(product.specs.dimensions)
+            ? product.specs.dimensions
+            : null;
+
+    const attributes =
+      (pack?.attributes?.length ? pack.attributes : null) ||
+      (detail?.attributes?.length ? detail.attributes : null) ||
+      product.attributes ||
+      [];
+
+    return {
+      ...product,
+      ...(detail || {}),
+      name: pack?.name || detail?.name || product.name,
+      title: pack?.title || detail?.title || product.title || product.name,
+      description:
+        pack?.description || detail?.description || product.description || "",
+      images,
+      thumbnail: images[0] || product.thumbnail || null,
+      productCode: pack?.productCode || product.productCode || code || null,
+      dropshipPrice: pack?.dropshipPrice || detail?.dropshipPrice || product.dropshipPrice,
+      suggestedRetailPrice:
+        pack?.suggestedRetailPrice ||
+        detail?.suggestedRetailPrice ||
+        product.suggestedRetailPrice ||
+        0,
+      attributes,
+      brand: pack?.brand || detail?.brand || product.brand || null,
+      hsnCode: pack?.hsnCode || detail?.hsnCode || product.hsnCode || null,
+      gstRate:
+        pack?.gstRate != null
+          ? pack.gstRate
+          : detail?.gstRate != null
+            ? detail.gstRate
+            : product.gstRate ?? null,
+      isFragile:
+        pack?.isFragile != null
+          ? pack.isFragile
+          : detail?.isFragile != null
+            ? detail.isFragile
+            : product.isFragile ?? null,
+      specs: {
+        weight: weightStr,
+        dimensions: dimensionsStr,
+        material: sanitizeSpecValue(
+          detail?.specs?.material && !isFakeMaterial(detail.specs.material)
+            ? detail.specs.material
+            : product.specs?.material && !isFakeMaterial(product.specs.material)
+              ? product.specs.material
+              : null
+        ),
+        origin: sanitizeSpecValue(
+          detail?.specs?.origin || product.specs?.origin || null
+        ),
+        warranty: sanitizeSpecValue(
+          detail?.specs?.warranty && !isFakeWarranty(detail.specs.warranty)
+            ? detail.specs.warranty
+            : product.specs?.warranty && !isFakeWarranty(product.specs.warranty)
+              ? product.specs.warranty
+              : null
+        ),
+        fulfillmentTime: sanitizeSpecValue(
+          detail?.specs?.fulfillmentTime || product.specs?.fulfillmentTime || null
+        ),
+        weightKg: weightKg != null ? weightKg : null,
+        lengthCm: lengthCm != null ? lengthCm : null,
+        widthCm: widthCm != null ? widthCm : null,
+        heightCm: heightCm != null ? heightCm : null
+      },
+      features: Array.isArray(detail?.features)
+        ? detail.features
+        : Array.isArray(product.features)
+          ? product.features
+          : []
+    };
   },
   /**
    * Fetches unique product categories

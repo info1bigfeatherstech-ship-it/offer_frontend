@@ -30,14 +30,13 @@ const LoginPage = () => {
     try {
       const data = await dropshipperAuthService.login(body);
       const accessToken = data.accessToken || data.data?.accessToken || data.token || null;
-      const refreshToken = data.refreshToken || data.data?.refreshToken || null;
       if (!accessToken) {
         setError("Login succeeded but no access token returned.");
         return;
       }
+      // Refresh token is set as httpOnly cookie by the API — not stored in localStorage.
       setDropshipperSession({
         accessToken,
-        refreshToken,
         dropshipper: data.dropshipper || data.data?.dropshipper || data.user
       });
       navigate(from, { replace: true });

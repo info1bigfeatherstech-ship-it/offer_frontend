@@ -135,7 +135,7 @@ const dropshipperAuthService = {
   },
   /**
    * POST /auth/login
-   * Dropshipper portal login: email/phone + password -> returns accessToken + refreshToken
+   * Dropshipper portal login: email/phone + password -> accessToken (+ httpOnly refresh cookie)
    */
   async login(body) {
     const res = await publicFetch("/api/dropshipper/auth/login", {
@@ -146,18 +146,25 @@ const dropshipperAuthService = {
   },
   /**
    * POST /auth/refresh
-   * Public refresh of dropshipper access token
+   * Renews access via httpOnly refresh cookie (credentials: include).
+   * Optional body.refreshToken only for legacy localStorage migration.
    */
   async refreshToken(refreshTokenParam) {
-    const refreshToken = refreshTokenParam || (typeof window !== "undefined" ? localStorage.getItem("dropshipper_refresh_token") : null);
-    if (!refreshToken) {
-      throw new Error("No refresh token available");
-    }
+    const legacy =
+      refreshTokenParam ||
+      (typeof window !== "undefined" ? localStorage.getItem("dropshipper_refresh_token") : null);
     const res = await publicFetch("/api/dropshipper/auth/refresh", {
       method: "POST",
-      body: JSON.stringify({ refreshToken })
+      body: JSON.stringify(legacy ? { refreshToken: legacy } : {})
     });
     const data = await parseJson(res);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("dropshipper_refresh_token");
+      } catch {
+        /* ignore */
+      }
+    }
     if (data?.accessToken) {
       setAuthToken(data.accessToken);
     }
@@ -173,11 +180,12 @@ const dropshipperAuthService = {
   },
   /**
    * POST /auth/logout
-   * Blacklists current Bearer JWT and clears local session
+   * Revokes refresh cookie session, blacklists access JWT when present, clears local session
    */
   async logout() {
     try {
-      const res = await apiFetch("/api/dropshipper/auth/logout", { method: "POST" });
+      // Prefer apiFetch so a live Bearer is sent for access blacklist; cookie clears either way.
+      const res = await apiFetch("/api/dropshipper/auth/logout", { method: "POST", body: "{}" });
       return await parseJson(res);
     } finally {
       clearDropshipperSession();

@@ -8,10 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
-<<<<<<< HEAD
-=======
   PauseCircle,
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   RefreshCw,
 } from "lucide-react";
 import {
@@ -108,8 +105,6 @@ const UserLoyaltyPoints = () => {
   }
 
   const balance = Number(wallet?.balance ?? 0);
-<<<<<<< HEAD
-=======
   const enabled = wallet?.settings?.enabled !== false;
   if (!enabled && balance <= 0) {
     return (
@@ -125,7 +120,6 @@ const UserLoyaltyPoints = () => {
     );
   }
 
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const rupeePerPoint = Number(wallet?.settings?.redeemRupeePerPoint ?? 1);
   const currencyEstimate = balance * rupeePerPoint;
   const lifetimeEarned = Number(wallet?.lifetimeEarned ?? 0);
@@ -225,7 +219,6 @@ const UserLoyaltyPoints = () => {
               const meta = LEDGER_META[item.type] || { label: item.type, credit: null };
               const pts = Number(item.points ?? 0);
               const isCredit = meta.credit !== null ? meta.credit : pts >= 0;
-<<<<<<< HEAD
               const isReferralRow =
                 item.type === "referral_reward" || item.type === "referral_clawback";
               const refereeName =
@@ -236,12 +229,6 @@ const UserLoyaltyPoints = () => {
               return (
                 <div
                   key={item.id || item._id}
-=======
-
-              return (
-                <div
-                  key={item.id}
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                   className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-gray-50/60 transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0">
@@ -259,7 +246,6 @@ const UserLoyaltyPoints = () => {
                         {meta.label}
                       </p>
                       <p className="text-xs text-gray-500 truncate">
-<<<<<<< HEAD
                         {isReferralRow && refereeName ? (
                           item.type === "referral_reward" ? (
                             <>
@@ -280,10 +266,6 @@ const UserLoyaltyPoints = () => {
                               : ""}
                           </>
                         )}
-=======
-                        {item.note || "Wallet transaction"}
-                        {item.orderId ? ` • Order ${item.orderId}` : ""}
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
                       </p>
                       <p className="text-[11px] text-gray-400 mt-0.5">
                         {formatDate(item.createdAt)}

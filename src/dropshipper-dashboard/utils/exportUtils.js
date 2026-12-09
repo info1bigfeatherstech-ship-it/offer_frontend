@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
-<<<<<<< HEAD
 import { formatDateTime, calculateMargin } from "./formatters";
+import { buildLogisticsRows } from "./shippingWeight";
 
 /** jsPDF cannot reliably render ₹ — use plain Rs. amounts, right-aligned. */
 function pdfMoney(amount) {
@@ -16,16 +16,12 @@ function pdfRightText(doc, text, xRight, y) {
   doc.text(String(text || ""), xRight, y, { align: "right" });
 }
 
-=======
-import { formatCurrency, formatDateTime, calculateMargin } from "./formatters";
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
 const downloadOrderPDF = (order) => {
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
     format: "a4"
   });
-<<<<<<< HEAD
   const ink = [30, 41, 59];
   const muted = [100, 116, 139];
   const line = [226, 232, 240];
@@ -45,28 +41,6 @@ const downloadOrderPDF = (order) => {
   doc.text(`Generated on: ${formatDateTime(new Date().toISOString())}`, pageLeft, 28);
 
   const statusLabel = String(order.status || "pending").toUpperCase();
-=======
-  const primaryIndigo = [79, 70, 229];
-  const slateDark = [15, 23, 42];
-  const slateMuted = [100, 116, 139];
-  doc.setFillColor(primaryIndigo[0], primaryIndigo[1], primaryIndigo[2]);
-  doc.rect(0, 0, 210, 28, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(18);
-  doc.setFont("helvetica", "bold");
-  doc.text("DROPFLOW SELLER COMMERCE", 14, 18);
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.text("Official Order Fulfillment Summary", 140, 18);
-  doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-  doc.setFontSize(16);
-  doc.setFont("helvetica", "bold");
-  doc.text(`Order: ${order.orderNumber}`, 14, 42);
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-  doc.text(`Generated on: ${formatDateTime((/* @__PURE__ */ new Date()).toISOString())}`, 14, 48);
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   const statusColor = {
     pending: [245, 158, 11],
     approved: [16, 185, 129],
@@ -74,7 +48,6 @@ const downloadOrderPDF = (order) => {
     delivered: [16, 185, 129],
     rejected: [244, 63, 94]
   };
-<<<<<<< HEAD
   const badgeColor = statusColor[order.status] || muted;
   doc.setFillColor(badgeColor[0], badgeColor[1], badgeColor[2]);
   const badgeW = Math.max(36, statusLabel.length * 2.6 + 10);
@@ -215,119 +188,6 @@ const downloadOrderPDF = (order) => {
   doc.setFontSize(8);
   doc.setTextColor(muted[0], muted[1], muted[2]);
   doc.text("Dropship order summary — for seller records only.", pageLeft, 285);
-=======
-  const badgeColor = statusColor[order.status] || [100, 116, 139];
-  doc.setFillColor(badgeColor[0], badgeColor[1], badgeColor[2]);
-  doc.roundedRect(150, 36, 45, 10, 2, 2, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text(`STATUS: ${order.status.toUpperCase()}`, 155, 42.5);
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.5);
-  doc.line(14, 54, 196, 54);
-  doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-  doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
-  doc.text("Customer Information", 14, 64);
-  doc.text("Shipping Address", 110, 64);
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-  doc.text(`Name: ${order.customer.name}`, 14, 72);
-  doc.text(`Email: ${order.customer.email}`, 14, 78);
-  doc.text(`Phone: ${order.customer.phone}`, 14, 84);
-  doc.text(`${order.shippingAddress.line1}`, 110, 72);
-  if (order.shippingAddress.line2) {
-    doc.text(`${order.shippingAddress.line2}`, 110, 78);
-    doc.text(
-      `${order.shippingAddress.city}, ${order.shippingAddress.state} ${order.shippingAddress.postalCode}`,
-      110,
-      84
-    );
-    doc.text(`${order.shippingAddress.country}`, 110, 90);
-  } else {
-    doc.text(
-      `${order.shippingAddress.city}, ${order.shippingAddress.state} ${order.shippingAddress.postalCode}`,
-      110,
-      78
-    );
-    doc.text(`${order.shippingAddress.country}`, 110, 84);
-  }
-  const tableStartY = 104;
-  doc.setFillColor(241, 245, 249);
-  doc.rect(14, tableStartY, 182, 8, "F");
-  doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text("ITEM DESCRIPTION", 18, tableStartY + 5.5);
-  doc.text("SKU", 115, tableStartY + 5.5);
-  doc.text("QTY", 145, tableStartY + 5.5);
-  doc.text("UNIT PRICE", 160, tableStartY + 5.5);
-  doc.text("TOTAL", 182, tableStartY + 5.5);
-  const items = order.items && order.items.length > 0 ? order.items : [order.item];
-  let currentY = tableStartY + 16;
-  items.forEach((it) => {
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-    doc.text(it.productName.substring(0, 48), 18, currentY);
-    doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-    doc.text(it.sku, 115, currentY);
-    doc.text(it.quantity.toString(), 148, currentY);
-    doc.text(formatCurrency(it.dropshipPrice), 160, currentY);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-    doc.text(formatCurrency(it.total), 182, currentY);
-    currentY += 8;
-  });
-  const grandTotal = items.reduce((acc, it) => acc + it.total, 0);
-  doc.setDrawColor(226, 232, 240);
-  doc.line(14, currentY + 2, 196, currentY + 2);
-  const totalBoxY = currentY + 8;
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-  doc.text("Subtotal (Dropship Cost):", 125, totalBoxY);
-  doc.text(formatCurrency(grandTotal), 182, totalBoxY);
-  doc.text("Standard Dropship Fulfillment:", 125, totalBoxY + 6);
-  doc.text("Rs. 0.00 (Included)", 170, totalBoxY + 6);
-  doc.setDrawColor(primaryIndigo[0], primaryIndigo[1], primaryIndigo[2]);
-  doc.setLineWidth(0.4);
-  doc.line(125, totalBoxY + 9, 196, totalBoxY + 9);
-  doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(primaryIndigo[0], primaryIndigo[1], primaryIndigo[2]);
-  doc.text("Total Charged:", 125, totalBoxY + 16);
-  doc.text(formatCurrency(grandTotal), 180, totalBoxY + 16);
-  let notesY = totalBoxY + 28;
-  if (order.adminNote || order.notes || order.trackingNumber) {
-    doc.setFillColor(248, 250, 252);
-    doc.roundedRect(14, notesY, 182, 32, 2, 2, "F");
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(14, notesY, 182, 32, 2, 2, "S");
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-    doc.text("Fulfillment & Tracking Notes", 20, notesY + 7);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-    let textOffset = notesY + 14;
-    if (order.trackingNumber) {
-      doc.text(`Tracking Number: ${order.trackingNumber} (${order.shippingCarrier || "Standard Delivery"})`, 20, textOffset);
-      textOffset += 5;
-    }
-    if (order.adminNote) {
-      doc.text(`Admin Remark: ${order.adminNote}`, 20, textOffset);
-      textOffset += 5;
-    }
-    if (order.notes) {
-      doc.text(`Seller Order Note: ${order.notes}`, 20, textOffset);
-    }
-  }
-  doc.setFontSize(8);
-  doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-  doc.text("Generated by DropFlow Seller Portal. For supplier inquiries contact support@dropflow.internal", 14, 285);
->>>>>>> 6681d3041eabd2562b6559ba596ed3400b489c5d
   doc.save(`${order.orderNumber}_Details.pdf`);
 };
 const downloadOrderCSV = (order) => {
@@ -373,7 +233,47 @@ const downloadOrderCSV = (order) => {
   link.click();
   document.body.removeChild(link);
 };
-const downloadProductImage = async (imageUrl, filename, fallbackUrl = "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80") => {
+/** Unique product image URLs from API product object (thumbnail + gallery). */
+function collectProductImages(product) {
+  const out = [];
+  const push = (v) => {
+    if (typeof v === "string" && v.trim()) out.push(v.trim());
+    else if (v && typeof v === "object") {
+      const url = v.url || v.secure_url || v.src;
+      if (typeof url === "string" && url.trim()) out.push(url.trim());
+    }
+  };
+  if (Array.isArray(product?.images)) product.images.forEach(push);
+  push(product?.thumbnail);
+  return Array.from(new Set(out));
+}
+
+/**
+ * Draw image inside a box without stretching (letterbox / contain).
+ */
+function addImageContain(doc, base64, boxX, boxY, boxW, boxH) {
+  if (!base64) return;
+  try {
+    const props = doc.getImageProperties(base64);
+    const iw = Number(props?.width) || 0;
+    const ih = Number(props?.height) || 0;
+    if (!iw || !ih) {
+      doc.addImage(base64, "JPEG", boxX, boxY, boxW, boxH);
+      return;
+    }
+    const scale = Math.min(boxW / iw, boxH / ih);
+    const w = iw * scale;
+    const h = ih * scale;
+    const x = boxX + (boxW - w) / 2;
+    const y = boxY + (boxH - h) / 2;
+    const fmt = String(props.fileType || "JPEG").toUpperCase() === "PNG" ? "PNG" : "JPEG";
+    doc.addImage(base64, fmt, x, y, w, h);
+  } catch (e) {
+    console.warn("addImageContain failed", e);
+  }
+}
+
+const downloadProductImage = async (imageUrl, filename, fallbackUrl = null) => {
   const safeFilename = `${filename.replace(/[^a-zA-Z0-9_-]/g, "_")}.jpg`;
   const attemptDownload = async (url) => {
     try {
@@ -444,7 +344,7 @@ const downloadProductImage = async (imageUrl, filename, fallbackUrl = "https://i
   }
   return false;
 };
-const getBase64ImageFromUrl = async (imageUrl, fallbackUrl = "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80") => {
+const getBase64ImageFromUrl = async (imageUrl, fallbackUrl = null) => {
   const attemptFetch = async (url) => {
     try {
       const response = await fetch(url, { mode: "cors" });
@@ -494,220 +394,341 @@ const downloadProductPDF = async (product, options = { includePrice: false }) =>
       unit: "mm",
       format: "a4"
     });
-    const primaryIndigo = [79, 70, 229];
-    const slateDark = [15, 23, 42];
-    const slateMuted = [100, 116, 139];
-    const bgLight = [248, 250, 252];
-    const borderSlate = [226, 232, 240];
-    doc.setFillColor(primaryIndigo[0], primaryIndigo[1], primaryIndigo[2]);
-    doc.rect(0, 0, 210, 26, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(16);
-    doc.setFont("helvetica", "bold");
-    doc.text("PRODUCT SPECIFICATION SHEET", 14, 16);
-    doc.setFontSize(9.5);
-    doc.setFont("helvetica", "normal");
-    doc.text("Product Dossier & Specifications", 145, 16);
-    const imgUrl = product.thumbnail || product.images && product.images[0] || "";
-    let imageBase64 = null;
-    if (imgUrl) {
-      imageBase64 = await getBase64ImageFromUrl(imgUrl);
+    const brand = [15, 23, 42];
+    const accent = [79, 70, 229];
+    const muted = [100, 116, 139];
+    const soft = [248, 250, 252];
+    const border = [226, 232, 240];
+    const pageW = 210;
+    const margin = 14;
+    const contentW = pageW - margin * 2;
+    const pageBottom = 278;
+    const lineH = 4;
+
+    const categoryName =
+      typeof product.category === "object" && product.category !== null
+        ? product.category?.name || ""
+        : product.category || "";
+    const title = String(product.title || product.name || "Product").trim();
+    const sku = String(product.sku || product.productCode || "").trim();
+    const images = collectProductImages(product);
+    const specs = product.specs || {};
+    const attributes = Array.isArray(product.attributes) ? product.attributes : [];
+    const features = Array.isArray(product.features) ? product.features : [];
+
+    // Preload gallery so we know what fits and avoid empty reserved slots
+    const imageBase64List = [];
+    for (let i = 0; i < images.length; i++) {
+      const b64 = await getBase64ImageFromUrl(images[i]);
+      if (b64) imageBase64List.push(b64);
     }
-    const imageX = 14;
-    const imageY = 32;
-    const imageW = 60;
-    const imageH = 60;
-    doc.setFillColor(bgLight[0], bgLight[1], bgLight[2]);
-    doc.roundedRect(imageX, imageY, imageW, imageH, 3, 3, "F");
-    doc.setDrawColor(borderSlate[0], borderSlate[1], borderSlate[2]);
-    doc.setLineWidth(0.4);
-    doc.roundedRect(imageX, imageY, imageW, imageH, 3, 3, "S");
-    if (imageBase64) {
-      try {
-        doc.addImage(imageBase64, "JPEG", imageX + 1.5, imageY + 1.5, imageW - 3, imageH - 3);
-      } catch (e) {
-        console.warn("Could not render image inside PDF", e);
-      }
-    } else {
-      doc.setFontSize(9);
-      doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-      doc.text("Product Photo", imageX + 18, imageY + 31);
-    }
-    const detailX = 80;
-    let detailY = 38;
-    const categoryName = typeof product.category === "object" && product.category !== null ? product.category?.name || "General" : product.category || "General";
-    doc.setFillColor(238, 242, 255);
-    doc.roundedRect(detailX, detailY - 4, 38, 6.5, 1.5, 1.5, "F");
-    doc.setTextColor(primaryIndigo[0], primaryIndigo[1], primaryIndigo[2]);
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "bold");
-    doc.text(categoryName.toUpperCase().slice(0, 18), detailX + 3, detailY);
-    const statusColor = {
-      in_stock: [16, 185, 129],
-      low_stock: [245, 158, 11],
-      out_of_stock: [244, 63, 94]
+    const heroBase64 = imageBase64List[0] || null;
+
+    let curY = 0;
+    const addFooter = () => {
+      doc.setDrawColor(border[0], border[1], border[2]);
+      doc.setLineWidth(0.3);
+      doc.line(margin, 285, pageW - margin, 285);
+      doc.setFontSize(7.5);
+      doc.setTextColor(muted[0], muted[1], muted[2]);
+      doc.setFont("helvetica", "normal");
+      doc.text(
+        `Product Catalogue${sku ? `  ·  ${sku}` : ""}  ·  ${formatDateTime(new Date().toISOString())}`,
+        margin,
+        290
+      );
+      doc.text(`Page ${doc.getNumberOfPages()}`, pageW - margin, 290, {
+        align: "right"
+      });
     };
-    const badgeColor = statusColor[product.stockStatus] || [100, 116, 139];
-    doc.setFillColor(badgeColor[0], badgeColor[1], badgeColor[2]);
-    doc.roundedRect(detailX + 42, detailY - 4, 38, 6.5, 1.5, 1.5, "F");
+    const newPage = () => {
+      addFooter();
+      doc.addPage();
+      curY = margin + 6;
+    };
+    const ensureSpace = (needed) => {
+      if (curY + needed > pageBottom) newPage();
+    };
+    /** Write wrapped text line-by-line so long/short copy paginates cleanly. */
+    const writeWrapped = (text, { fontSize = 8.5, color = muted, bold = false, gapAfter = 4 } = {}) => {
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(fontSize);
+      doc.setTextColor(color[0], color[1], color[2]);
+      const lines = doc.splitTextToSize(String(text || "").trim(), contentW);
+      for (const line of lines) {
+        ensureSpace(lineH + 1);
+        doc.text(line, margin, curY);
+        curY += lineH;
+      }
+      curY += gapAfter;
+    };
+    const sectionTitle = (label) => {
+      ensureSpace(10);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(brand[0], brand[1], brand[2]);
+      doc.text(label, margin, curY);
+      curY += 5;
+    };
+
+    // ── Header band ──
+    doc.setFillColor(brand[0], brand[1], brand[2]);
+    doc.rect(0, 0, pageW, 24, "F");
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    const stockLabel = product.stockStatus === "in_stock" ? `IN STOCK (${product.stock ?? 10})` : product.stockStatus === "low_stock" ? `LOW STOCK (${product.stock ?? 2})` : "OUT OF STOCK";
-    doc.text(stockLabel, detailX + 45, detailY);
-    detailY += 9;
-    doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-    doc.setFontSize(13);
-    doc.setFont("helvetica", "bold");
-    const splitTitle = doc.splitTextToSize(product.name, 116);
-    doc.text(splitTitle, detailX, detailY);
-    detailY += splitTitle.length * 5.5 + 2;
-    doc.setFontSize(8.5);
+    doc.setFontSize(14);
+    doc.text("PRODUCT CATALOGUE", margin, 11);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-    doc.text(`SKU: ${product.sku || "SKU-INVENTORY"}`, detailX, detailY);
-    detailY += 5;
-    doc.text(
-      `Rating: \u2605 ${product.rating || 4.8} / 5.0 (${product.reviewCount || 42} reviews)`,
-      detailX,
-      detailY
-    );
-    detailY += 5;
-    const fulfillmentTime = product.specs?.fulfillmentTime || "24-48 Hours";
-    const origin = product.specs?.origin || "India";
-    doc.text(`Dispatch Turnaround: ${fulfillmentTime}`, detailX, detailY);
-    detailY += 5;
-    doc.text(`Country of Origin: ${origin}`, detailX, detailY);
-    let curY = 98;
-    if (options.includePrice) {
+    doc.setFontSize(8.5);
+    doc.text("Catalog sheet · live product data", margin, 18);
+    curY = 30;
+
+    // ── Hero + meta (compact) ──
+    const heroW = 58;
+    const heroH = 58;
+    doc.setFillColor(soft[0], soft[1], soft[2]);
+    doc.roundedRect(margin, curY, heroW, heroH, 2.5, 2.5, "F");
+    doc.setDrawColor(border[0], border[1], border[2]);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(margin, curY, heroW, heroH, 2.5, 2.5, "S");
+    if (heroBase64) {
+      addImageContain(doc, heroBase64, margin + 2.5, curY + 2.5, heroW - 5, heroH - 5);
+    } else {
+      doc.setFontSize(8);
+      doc.setTextColor(muted[0], muted[1], muted[2]);
+      doc.text("No image", margin + 18, curY + 30);
+    }
+
+    const metaX = margin + heroW + 7;
+    let metaY = curY + 5;
+    const metaW = contentW - heroW - 7;
+    if (categoryName) {
+      doc.setFillColor(238, 242, 255);
+      const chip = String(categoryName).toUpperCase().slice(0, 24);
+      doc.roundedRect(metaX, metaY - 3.5, Math.min(metaW, chip.length * 2 + 6), 5.5, 1.2, 1.2, "F");
+      doc.setTextColor(accent[0], accent[1], accent[2]);
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "bold");
+      doc.text(chip, metaX + 2, metaY);
+      metaY += 7;
+    }
+    doc.setTextColor(brand[0], brand[1], brand[2]);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    const titleLines = doc.splitTextToSize(title, metaW);
+    doc.text(titleLines.slice(0, 3), metaX, metaY);
+    metaY += Math.min(titleLines.length, 3) * 5 + 2;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(muted[0], muted[1], muted[2]);
+    const metaBits = [];
+    if (sku) metaBits.push(`SKU: ${sku}`);
+    if (product.brand) metaBits.push(`Brand: ${product.brand}`);
+    if (product.stockStatus) {
+      metaBits.push(
+        product.stockStatus === "in_stock"
+          ? `In stock${product.stock != null ? ` (${product.stock})` : ""}`
+          : product.stockStatus === "low_stock"
+            ? `Low stock${product.stock != null ? ` (${product.stock})` : ""}`
+            : "Out of stock"
+      );
+    }
+    if (imageBase64List.length) metaBits.push(`${imageBase64List.length} photos`);
+    for (const bit of metaBits) {
+      doc.text(bit, metaX, metaY);
+      metaY += 4.2;
+    }
+
+    curY = Math.max(curY + heroH + 6, metaY + 4);
+
+    if (options.includePrice && (product.dropshipPrice > 0 || product.suggestedRetailPrice > 0)) {
+      ensureSpace(18);
       const { profit, percentage } = calculateMargin(
         product.dropshipPrice,
         product.suggestedRetailPrice
       );
-      doc.setFillColor(bgLight[0], bgLight[1], bgLight[2]);
-      doc.roundedRect(14, curY, 182, 18, 2, 2, "F");
-      doc.setDrawColor(borderSlate[0], borderSlate[1], borderSlate[2]);
-      doc.roundedRect(14, curY, 182, 18, 2, 2, "S");
-      doc.setFontSize(8);
+      doc.setFillColor(soft[0], soft[1], soft[2]);
+      doc.roundedRect(margin, curY, contentW, 15, 2, 2, "F");
+      doc.setDrawColor(border[0], border[1], border[2]);
+      doc.roundedRect(margin, curY, contentW, 15, 2, 2, "S");
+      doc.setFontSize(7);
       doc.setFont("helvetica", "bold");
-      doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-      doc.text("DROPSHIP PRICE", 20, curY + 6);
-      doc.text("SUGGESTED MSRP", 80, curY + 6);
-      doc.text(`MARGIN (${percentage}%)`, 140, curY + 6);
-      doc.setFontSize(11);
-      doc.setTextColor(primaryIndigo[0], primaryIndigo[1], primaryIndigo[2]);
-      doc.text(formatCurrency(product.dropshipPrice), 20, curY + 14);
-      doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-      doc.text(formatCurrency(product.suggestedRetailPrice), 80, curY + 14);
-      doc.setTextColor(16, 185, 129);
-      doc.text(`+${formatCurrency(profit)}`, 140, curY + 14);
-      curY += 24;
-    } else {
-      doc.setDrawColor(borderSlate[0], borderSlate[1], borderSlate[2]);
-      doc.setLineWidth(0.4);
-      doc.line(14, curY, 196, curY);
-      curY += 6;
-    }
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-    doc.text("PRODUCT DESCRIPTION & OVERVIEW", 14, curY);
-    curY += 5;
-    doc.setFontSize(8.5);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-    const descLines = doc.splitTextToSize(
-      product.description || "Verified catalog item.",
-      182
-    );
-    doc.text(descLines, 14, curY);
-    curY += descLines.length * 4.2 + 5;
-    if (product.features && product.features.length > 0) {
+      doc.setTextColor(muted[0], muted[1], muted[2]);
+      doc.text("DROPSHIP", margin + 5, curY + 5);
+      doc.text("MSRP", margin + 70, curY + 5);
+      if (product.suggestedRetailPrice > 0) {
+        doc.text(`MARGIN ${percentage}%`, margin + 130, curY + 5);
+      }
       doc.setFontSize(10);
+      doc.setTextColor(accent[0], accent[1], accent[2]);
+      doc.text(pdfMoney(product.dropshipPrice), margin + 5, curY + 11.5);
+      doc.setTextColor(brand[0], brand[1], brand[2]);
+      if (product.suggestedRetailPrice > 0) {
+        doc.text(pdfMoney(product.suggestedRetailPrice), margin + 70, curY + 11.5);
+        doc.setTextColor(16, 185, 129);
+        doc.text(`+${pdfMoney(profit)}`, margin + 130, curY + 11.5);
+      }
+      curY += 19;
+    }
+
+    if (product.description && String(product.description).trim()) {
+      sectionTitle("DESCRIPTION");
+      writeWrapped(product.description, { fontSize: 8.5, color: muted, gapAfter: 5 });
+    }
+
+    if (features.length > 0) {
+      sectionTitle("KEY FEATURES");
+      for (const feat of features) {
+        writeWrapped(`• ${feat}`, {
+          fontSize: 8.5,
+          color: brand,
+          gapAfter: 1
+        });
+      }
+      curY += 3;
+    }
+
+    const logisticsSpecRows = buildLogisticsRows(specs).map((row) => [
+      row.key === "dimensions" ? "Parcel Dimensions (L × W × H)" : row.label,
+      row.value,
+    ]);
+
+    const specRows = [
+      ...logisticsSpecRows,
+      product.hsnCode ? ["HSN Code", String(product.hsnCode)] : null,
+      product.gstRate != null && product.gstRate !== ""
+        ? ["GST Rate", `${product.gstRate}%`]
+        : null,
+      product.isFragile === true
+        ? ["Fragile", "Yes"]
+        : product.isFragile === false
+          ? ["Fragile", "No"]
+          : null,
+      product.brand ? ["Brand", String(product.brand)] : null
+    ].filter(Boolean);
+
+    for (const a of attributes) {
+      if (a?.key && a?.value != null && String(a.value).trim()) {
+        specRows.push([String(a.key), String(a.value)]);
+      }
+    }
+
+    if (specRows.length > 0) {
+      const rowH = 6;
+      ensureSpace(12 + rowH);
+      sectionTitle("SPECIFICATIONS");
+      doc.setFillColor(241, 245, 249);
+      doc.rect(margin, curY, contentW, rowH, "F");
+      doc.setFontSize(7.5);
       doc.setFont("helvetica", "bold");
-      doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-      doc.text("KEY FEATURES & HIGHLIGHTS", 14, curY);
-      curY += 5;
-      doc.setFontSize(8.5);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-      product.features.forEach((feat) => {
-        const featLines = doc.splitTextToSize(`\u2022 ${feat}`, 178);
-        doc.text(featLines, 16, curY);
-        curY += featLines.length * 4.2;
+      doc.setTextColor(brand[0], brand[1], brand[2]);
+      doc.text("PROPERTY", margin + 3, curY + 4);
+      doc.text("DETAIL", margin + 96, curY + 4);
+      curY += rowH;
+      specRows.forEach(([prop, val], idx) => {
+        ensureSpace(rowH + 1);
+        if (idx % 2 === 1) {
+          doc.setFillColor(soft[0], soft[1], soft[2]);
+          doc.rect(margin, curY, contentW, rowH, "F");
+        }
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(muted[0], muted[1], muted[2]);
+        doc.text(String(prop).slice(0, 44), margin + 3, curY + 4);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(brand[0], brand[1], brand[2]);
+        const valLine = doc.splitTextToSize(String(val), 82)[0] || "";
+        doc.text(valLine, margin + 96, curY + 4);
+        curY += rowH;
       });
       curY += 5;
     }
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-    doc.text("PRODUCT SPECIFICATIONS & DETAILS", 14, curY);
-    curY += 4;
-    const specsRows = [
-      ["Gross Weight", product.specs?.weight || "0.5 kg"],
-      ["Parcel Dimensions (L \xD7 W \xD7 H)", product.specs?.dimensions || "15 x 10 x 5 cm"],
-      ["Material Composition", product.specs?.material || "Premium Quality Grade"],
-      ["Country of Origin", product.specs?.origin || "India"],
-      ["Dispatch Turnaround", product.specs?.fulfillmentTime || "24-48 Hours"],
-      ["Quality Warranty", product.specs?.warranty || "Supplier Assured"]
-    ];
-    doc.setFillColor(241, 245, 249);
-    doc.rect(14, curY, 182, 6, "F");
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-    doc.text("SPECIFICATION PROPERTY", 18, curY + 4.2);
-    doc.text("VERIFIED DETAIL", 110, curY + 4.2);
-    curY += 6;
-    specsRows.forEach(([prop, val], idx) => {
-      if (idx % 2 === 1) {
-        doc.setFillColor(bgLight[0], bgLight[1], bgLight[2]);
-        doc.rect(14, curY, 182, 6, "F");
-      }
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-      doc.text(prop, 18, curY + 4.2);
+
+    // ── Gallery: compact 2-col tiles; keep heading with first row ──
+    if (imageBase64List.length > 0) {
+      const colGap = 6;
+      const cols = 2;
+      const cellW = (contentW - colGap) / cols;
+      const cellH = 52; // compact — avoids orphan heading + empty page
+      const galleryHeaderH = 10;
+      const rowGap = 5;
+
+      ensureSpace(galleryHeaderH + cellH + 4);
       doc.setFont("helvetica", "bold");
-      doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-      doc.text(val, 110, curY + 4.2);
+      doc.setFontSize(9.5);
+      doc.setTextColor(brand[0], brand[1], brand[2]);
+      doc.text(`PRODUCT IMAGES (${imageBase64List.length})`, margin, curY);
       curY += 6;
-    });
-    curY += 6;
-    doc.setFillColor(bgLight[0], bgLight[1], bgLight[2]);
-    doc.roundedRect(14, curY, 182, 14, 2, 2, "F");
-    doc.setDrawColor(borderSlate[0], borderSlate[1], borderSlate[2]);
-    doc.roundedRect(14, curY, 182, 14, 2, 2, "S");
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(slateDark[0], slateDark[1], slateDark[2]);
-    doc.text("Quality & Transit Packaging Guarantee", 18, curY + 5);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
-    doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-    doc.text(
-      "Carefully packed in secure, protective transit packaging. Rigorous quality inspection conducted prior to dispatch.",
-      18,
-      curY + 10
-    );
-    doc.setFontSize(7.5);
-    doc.setTextColor(slateMuted[0], slateMuted[1], slateMuted[2]);
-    doc.text(
-      `Product Dossier \u2022 SKU: ${product.sku} \u2022 Generated on ${formatDateTime((/* @__PURE__ */ new Date()).toISOString())}`,
-      14,
-      287
-    );
-    doc.save(`${product.sku}_Product_Details.pdf`);
+
+      let col = 0;
+      for (let i = 0; i < imageBase64List.length; i++) {
+        if (col === 0) ensureSpace(cellH + rowGap);
+        const x = margin + col * (cellW + colGap);
+        const y = curY;
+
+        doc.setFillColor(255, 255, 255);
+        doc.roundedRect(x, y, cellW, cellH, 2.5, 2.5, "F");
+        doc.setDrawColor(border[0], border[1], border[2]);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(x, y, cellW, cellH, 2.5, 2.5, "S");
+
+        const pad = 3.5;
+        const labelH = 5.5;
+        const wellY = y + pad;
+        const wellH = cellH - pad * 2 - labelH;
+        doc.setFillColor(soft[0], soft[1], soft[2]);
+        doc.roundedRect(x + pad, wellY, cellW - pad * 2, wellH, 1.5, 1.5, "F");
+
+        addImageContain(
+          doc,
+          imageBase64List[i],
+          x + pad + 1.5,
+          wellY + 1.5,
+          cellW - pad * 2 - 3,
+          wellH - 3
+        );
+
+        doc.setFontSize(7);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(muted[0], muted[1], muted[2]);
+        doc.text(`Image ${i + 1}`, x + pad, y + cellH - 2);
+
+        col += 1;
+        if (col >= cols) {
+          col = 0;
+          curY += cellH + rowGap;
+        }
+      }
+      if (col !== 0) curY += cellH + rowGap;
+    }
+
+    addFooter();
+    const fileSku = sku || product.id || "product";
+    doc.save(`${fileSku}_Catalogue.pdf`);
     return true;
   } catch (err) {
     console.error("Failed to generate product PDF", err);
     return false;
   }
 };
+
 const downloadProductCSV = (product) => {
-  const { profit, percentage } = calculateMargin(product.dropshipPrice, product.suggestedRetailPrice);
+  const images = collectProductImages(product);
+  const specs = product.specs || {};
+  const features = Array.isArray(product.features) ? product.features : [];
+  const attributes = Array.isArray(product.attributes) ? product.attributes : [];
+  const { profit, percentage } = calculateMargin(
+    product.dropshipPrice,
+    product.suggestedRetailPrice
+  );
+  const escapeCsv = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
   const headers = [
     "SKU",
+    "Product Code",
     "Product Name",
+    "Title",
+    "Brand",
     "Category",
     "Dropship Price (INR)",
     "Suggested MSRP (INR)",
@@ -715,126 +736,180 @@ const downloadProductCSV = (product) => {
     "Margin Percentage (%)",
     "Stock Status",
     "Inventory Count",
-    "Rating",
-    "Review Count",
-    "Turnaround",
-    "Origin Hub",
+    "HSN Code",
+    "GST Rate",
+    "Fragile",
     "Dimensions",
+    "Volumetric Weight",
     "Weight",
     "Material",
+    "Origin",
+    "Dispatch Turnaround",
     "Warranty",
     "Description",
     "Features",
+    "Attributes",
     "Primary Image",
-    "Gallery Images"
+    "All Image URLs",
+    "Image Count"
   ];
-  const escapeCsv = (val) => `"${String(val).replace(/"/g, '""')}"`;
   const values = [
     escapeCsv(product.sku),
+    escapeCsv(product.productCode),
     escapeCsv(product.name),
-    escapeCsv(product.category),
-    product.dropshipPrice.toFixed(2),
-    product.suggestedRetailPrice.toFixed(2),
+    escapeCsv(product.title),
+    escapeCsv(product.brand),
+    escapeCsv(
+      typeof product.category === "object" ? product.category?.name : product.category
+    ),
+    Number(product.dropshipPrice || 0).toFixed(2),
+    Number(product.suggestedRetailPrice || 0).toFixed(2),
     profit.toFixed(2),
-    percentage.toString(),
+    String(percentage),
     escapeCsv(product.stockStatus),
-    product.stock.toString(),
-    product.rating.toString(),
-    product.reviewCount.toString(),
-    escapeCsv(product.specs.fulfillmentTime),
-    escapeCsv(product.specs.origin),
-    escapeCsv(product.specs.dimensions),
-    escapeCsv(product.specs.weight),
-    escapeCsv(product.specs.material),
-    escapeCsv(product.specs.warranty),
+    product.stock != null ? String(product.stock) : "",
+    escapeCsv(product.hsnCode),
+    product.gstRate != null ? String(product.gstRate) : "",
+    product.isFragile === true ? "Yes" : product.isFragile === false ? "No" : "",
+    escapeCsv(specs.dimensions),
+    escapeCsv(
+      buildLogisticsRows(specs).find((r) => r.key === "volumetricWeight")?.value || ""
+    ),
+    escapeCsv(specs.weight),
+    escapeCsv(specs.material),
+    escapeCsv(specs.origin),
+    escapeCsv(specs.fulfillmentTime),
+    escapeCsv(specs.warranty),
     escapeCsv(product.description),
-    escapeCsv(product.features.join(" | ")),
-    escapeCsv(product.thumbnail),
-    escapeCsv((product.images || []).join("; "))
+    escapeCsv(features.join(" | ")),
+    escapeCsv(attributes.map((a) => `${a.key}: ${a.value}`).join(" | ")),
+    escapeCsv(product.thumbnail || images[0] || ""),
+    escapeCsv(images.join("; ")),
+    String(images.length)
   ];
-  const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), values.join(",")].join("\n");
+  const csvContent =
+    "data:text/csv;charset=utf-8," + [headers.join(","), values.join(",")].join("\n");
   const encodedUri = encodeURI(csvContent);
   const link = document.createElement("a");
   link.setAttribute("href", encodedUri);
-  link.setAttribute("download", `${product.sku}_details.csv`);
+  link.setAttribute("download", `${product.sku || "product"}_catalogue.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
 };
+
 const downloadProductJSON = (product) => {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(product, null, 2));
+  const images = collectProductImages(product);
+  const payload = {
+    ...product,
+    images,
+    thumbnail: product.thumbnail || images[0] || null,
+    imageCount: images.length,
+    exportedAt: new Date().toISOString()
+  };
+  const dataStr =
+    "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload, null, 2));
   const link = document.createElement("a");
   link.setAttribute("href", dataStr);
-  link.setAttribute("download", `${product.sku}_data.json`);
+  link.setAttribute("download", `${product.sku || "product"}_catalogue.json`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
 };
+
 const downloadProductText = (product) => {
-  const { profit, percentage } = calculateMargin(product.dropshipPrice, product.suggestedRetailPrice);
-  const content = `PRODUCT SPECIFICATION SHEET
-=============================================
-Product Name: ${product.name}
-SKU: ${product.sku}
-Category: ${product.category}
-Status: ${product.stockStatus.toUpperCase()} (${product.stock} units available)
-Rating: ${product.rating} / 5.0 (${product.reviewCount} customer reviews)
+  const images = collectProductImages(product);
+  const specs = product.specs || {};
+  const features = Array.isArray(product.features) ? product.features : [];
+  const attributes = Array.isArray(product.attributes) ? product.attributes : [];
+  const { profit, percentage } = calculateMargin(
+    product.dropshipPrice,
+    product.suggestedRetailPrice
+  );
+  const lines = [
+    "PRODUCT CATALOGUE SHEET",
+    "=============================================",
+    `Product Name: ${product.name || ""}`,
+    product.title && product.title !== product.name ? `Title: ${product.title}` : null,
+    `SKU: ${product.sku || ""}`,
+    product.productCode ? `Product Code: ${product.productCode}` : null,
+    product.brand ? `Brand: ${product.brand}` : null,
+    product.category
+      ? `Category: ${typeof product.category === "object" ? product.category?.name : product.category}`
+      : null,
+    product.stockStatus
+      ? `Status: ${String(product.stockStatus).toUpperCase()}${product.stock != null ? ` (${product.stock} units)` : ""}`
+      : null,
+    "",
+    "PRICING",
+    "---------------------------------------------",
+    `Dropship Price: ₹${Number(product.dropshipPrice || 0).toFixed(2)}`,
+    product.suggestedRetailPrice
+      ? `Suggested MSRP: ₹${Number(product.suggestedRetailPrice).toFixed(2)}`
+      : null,
+    product.suggestedRetailPrice
+      ? `Est. Margin: +₹${profit.toFixed(2)} (${percentage}%)`
+      : null,
+    "",
+    product.description ? "DESCRIPTION" : null,
+    product.description ? "---------------------------------------------" : null,
+    product.description || null,
+    product.description ? "" : null,
+    features.length ? "FEATURES" : null,
+    features.length ? "---------------------------------------------" : null,
+    ...features.map((f) => `* ${f}`),
+    features.length ? "" : null,
+    "SPECIFICATIONS",
+    "---------------------------------------------",
+    specs.dimensions ? `Dimensions: ${specs.dimensions}` : null,
+    specs.weight ? `Weight: ${specs.weight}` : null,
+    specs.material ? `Material: ${specs.material}` : null,
+    specs.origin ? `Origin: ${specs.origin}` : null,
+    specs.fulfillmentTime ? `Dispatch: ${specs.fulfillmentTime}` : null,
+    specs.warranty ? `Warranty: ${specs.warranty}` : null,
+    product.hsnCode ? `HSN: ${product.hsnCode}` : null,
+    product.gstRate != null ? `GST: ${product.gstRate}%` : null,
+    product.isFragile === true
+      ? "Fragile: Yes"
+      : product.isFragile === false
+        ? "Fragile: No"
+        : null,
+    ...attributes.map((a) => `${a.key}: ${a.value}`),
+    "",
+    `IMAGES (${images.length})`,
+    "---------------------------------------------",
+    ...images.map((img, i) => `Image ${i + 1}: ${img}`),
+    "============================================="
+  ].filter((line) => line != null);
 
-PRICING & MARGINS
----------------------------------------------
-Wholesale Dropship Cost: \u20B9${product.dropshipPrice.toFixed(2)}
-Suggested Retail Price:  \u20B9${product.suggestedRetailPrice.toFixed(2)}
-Estimated Net Profit:    +\u20B9${profit.toFixed(2)} (${percentage}% Margin)
-
-OVERVIEW & DESCRIPTION
----------------------------------------------
-${product.description}
-
-KEY FEATURES & VALUE HIGHLIGHTS
----------------------------------------------
-${product.features.map((f) => `* ${f}`).join("\n")}
-
-LOGISTICS & CARRIER SPECIFICATIONS
----------------------------------------------
-Dispatch Turnaround:   ${product.specs.fulfillmentTime}
-Fulfillment Hub:       ${product.specs.origin}
-Parcel Dimensions:     ${product.specs.dimensions}
-Gross Weight:          ${product.specs.weight}
-Material Composition:  ${product.specs.material}
-Supplier Warranty:     ${product.specs.warranty}
-
-IMAGES
----------------------------------------------
-Primary Thumbnail: ${product.thumbnail}
-${(product.images || []).map((img, i) => `Image ${i + 1}: ${img}`).join("\n")}
-=============================================
-Exported from DropFlow Seller Portal
-`;
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${product.sku}_listing.txt`;
+  link.download = `${product.sku || "product"}_catalogue.txt`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 };
+
 const downloadAllProductImages = async (product) => {
-  const images = product.images && product.images.length > 0 ? product.images : [product.thumbnail];
+  const images = collectProductImages(product);
   let count = 0;
   for (let i = 0; i < images.length; i++) {
     const success = await downloadProductImage(
       images[i],
-      `${product.sku}_image_${i + 1}`,
-      product.thumbnail
+      `${product.sku || "product"}_image_${i + 1}`,
+      null
     );
     if (success) count++;
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
   return count;
 };
+
 export {
+  collectProductImages,
   downloadAllProductImages,
   downloadOrderCSV,
   downloadOrderPDF,

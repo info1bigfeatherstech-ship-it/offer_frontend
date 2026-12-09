@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Layout } from "./components/layout/Layout";
 import { ProductsPage } from "./pages/ProductsPage";
@@ -9,25 +9,96 @@ import { ServiceabilityPage } from "./pages/ServiceabilityPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ActivatePage } from "./pages/ActivatePage";
-import { hasDropshipperPanelSession, isAuthBypassed } from "./lib/api";
+import {
+  ensureDropshipperSession,
+  getAuthToken,
+  hasDropshipperPanelSession,
+  isAuthBypassed
+} from "./lib/api";
 
 /**
  * Panel routes require a real dropshipper JWT (activate -> login).
  * Bypass is local-dev only via VITE_DROPSHIPPER_AUTH_BYPASS.
+ * If the access JWT expired, silent-refresh via httpOnly cookie before kicking to login.
  */
 const ProtectedRoute = ({ children }) => {
   const location = useLocation();
-  if (!hasDropshipperPanelSession()) {
+  const [status, setStatus] = useState(() => {
+    if (isAuthBypassed()) return "ok";
+    if (getAuthToken()) return "ok";
+    if (hasDropshipperPanelSession()) return "checking";
+    return "denied";
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    if (isAuthBypassed()) {
+      setStatus("ok");
+      return undefined;
+    }
+    if (getAuthToken()) {
+      setStatus("ok");
+      return undefined;
+    }
+    (async () => {
+      const ok = await ensureDropshipperSession();
+      if (!cancelled) setStatus(ok ? "ok" : "denied");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname]);
+
+  if (status === "checking") {
+    return (
+      <div className="min-h-[40vh] flex items-center justify-center text-slate-500 text-sm">
+        Checking session…
+      </div>
+    );
+  }
+  if (status === "denied") {
     return <Navigate to="/dropshipper/login" state={{ from: location }} replace />;
   }
   return <>{children}</>;
 };
 
 const PublicRoute = ({ children }) => {
+  const [status, setStatus] = useState(() => {
+    if (isAuthBypassed()) return "guest";
+    if (hasDropshipperPanelSession()) return "checking";
+    return "guest";
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    if (isAuthBypassed()) {
+      setStatus("guest");
+      return undefined;
+    }
+    if (!hasDropshipperPanelSession()) {
+      setStatus("guest");
+      return undefined;
+    }
+    (async () => {
+      const ok = await ensureDropshipperSession();
+      if (!cancelled) setStatus(ok ? "authed" : "guest");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (isAuthBypassed()) {
     return <>{children}</>;
   }
-  if (hasDropshipperPanelSession()) {
+  if (status === "checking") {
+    return (
+      <div className="min-h-[40vh] flex items-center justify-center text-slate-500 text-sm">
+        Checking session…
+      </div>
+    );
+  }
+  if (status === "authed") {
     return <Navigate to="/dropshipper/products" replace />;
   }
   return <>{children}</>;
