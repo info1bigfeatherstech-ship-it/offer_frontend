@@ -329,3 +329,15 @@ export async function getDropshipperAnalytics(params = {}) {
   const res = await axiosInstance.get(`${BASE}/analytics`, adminRequest({ params }));
   return res.data;
 }
+
+/**
+ * Single dropshipper detail: profile + stats + paginated orders.
+ * GET /admin/dropshipper/accounts/:id/analytics
+ */
+export async function getDropshipperPartnerDetail(id, params = {}) {
+  const res = await axiosInstance.get(
+    `${BASE}/accounts/${encodeURIComponent(id)}/analytics`,
+    adminRequest({ params })
+  );
+  return res.data;
+}

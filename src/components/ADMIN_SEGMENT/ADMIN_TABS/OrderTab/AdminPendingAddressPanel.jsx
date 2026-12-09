@@ -23,17 +23,17 @@ function formatInr(n) {
 }
 
 const EDITABLE_FIELDS = [
-  { key: "fullName", label: "Full name", maxLength: MAX_FULL_NAME_LEN },
-  { key: "houseNumber", label: "House / flat" },
-  { key: "building", label: "Building" },
-  { key: "floor", label: "Floor" },
-  { key: "addressLine1", label: "Address line 1" },
-  { key: "addressLine2", label: "Address line 2" },
-  { key: "area", label: "Area / locality" },
-  { key: "landmark", label: "Landmark" },
-  { key: "city", label: "City" },
-  { key: "state", label: "State" },
-  { key: "postalCode", label: "Pincode" },
+  { key: "fullName", label: "Full name", maxLength: MAX_FULL_NAME_LEN, required: true },
+  { key: "houseNumber", label: "House / flat (optional)" },
+  { key: "building", label: "Building (optional)" },
+  { key: "floor", label: "Floor (optional)" },
+  { key: "addressLine1", label: "Address line 1 (House / Flat / Building)", required: true },
+  { key: "addressLine2", label: "Address line 2 (Street / Area / Colony)", required: true },
+  { key: "area", label: "Area / locality (optional — prefills Line 2 if empty)" },
+  { key: "landmark", label: "Landmark (optional)" },
+  { key: "city", label: "City", required: true },
+  { key: "state", label: "State", required: true },
+  { key: "postalCode", label: "Pincode", required: true },
   { key: "country", label: "Country" },
 ];
 
@@ -126,6 +126,10 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
     for (const f of EDITABLE_FIELDS) {
       next[f.key] = addr[f.key] != null ? String(addr[f.key]) : "";
     }
+    // System-wide Line 2 mandatory: soft-prefill from legacy area when Line 2 is empty.
+    if (!String(next.addressLine2 || "").trim() && String(next.area || "").trim()) {
+      next.addressLine2 = String(next.area).trim();
+    }
     setDraft(next);
     setPreview(null);
     setLocalMsg(null);
@@ -135,6 +139,7 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
     addr.fullName,
     addr.postalCode,
     addr.addressLine1,
+    addr.addressLine2,
     addr.city,
     addr.state,
     addr.houseNumber,
@@ -178,6 +183,20 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
       return false;
     }
     if (!isNameOnlyChange) {
+      if (!String(draft.addressLine1 || "").trim()) {
+        setLocalMsg({
+          type: "err",
+          text: "Address Line 1 is required (House No. / Flat No. / Building Name).",
+        });
+        return false;
+      }
+      if (!String(draft.addressLine2 || "").trim()) {
+        setLocalMsg({
+          type: "err",
+          text: "Address Line 2 is required (Street / Road / Colony / Area / Village). If Area is filled it will be copied into Line 2.",
+        });
+        return false;
+      }
       const streetErr = validateCourierStreetClient(draft);
       if (streetErr) {
         setLocalMsg({ type: "err", text: streetErr });
@@ -406,7 +425,10 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
                       : ""
                   }`}
                 >
-                  <span className="font-semibold text-slate-600">{f.label}</span>
+                  <span className="font-semibold text-slate-600">
+                    {f.label}
+                    {f.required ? <span className="text-red-500 ml-0.5">*</span> : null}
+                  </span>
                   <input
                     type="text"
                     disabled={busy}
@@ -418,7 +440,18 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
                         f.key === "fullName"
                           ? sanitizeFullNameTyping(raw)
                           : raw;
-                      setDraft((d) => ({ ...d, [f.key]: next }));
+                      setDraft((d) => {
+                        const updated = { ...d, [f.key]: next };
+                        // Keep Line 2 in sync when admin fills Area and Line 2 is still empty.
+                        if (
+                          f.key === "area" &&
+                          String(next || "").trim() &&
+                          !String(d.addressLine2 || "").trim()
+                        ) {
+                          updated.addressLine2 = String(next).trim();
+                        }
+                        return updated;
+                      });
                     }}
                     className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                   />

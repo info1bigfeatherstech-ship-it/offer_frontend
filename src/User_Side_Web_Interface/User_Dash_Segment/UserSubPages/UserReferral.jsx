@@ -19,6 +19,25 @@ import {
   generateMyReferralCode,
 } from "../../../SERVICES/loyaltyReferralApi";
 
+/** Accept only RF-xxx style codes — never API status strings like REFERRAL_ME_OK. */
+const pickReferralCode = (payload) => {
+  const candidates = [payload?.referralCode, payload?.code];
+  for (const value of candidates) {
+    if (typeof value === "string" && /^RF-\d+$/i.test(value.trim())) {
+      return value.trim().toUpperCase();
+    }
+    if (
+      value &&
+      typeof value === "object" &&
+      typeof value.code === "string" &&
+      /^RF-\d+$/i.test(value.code.trim())
+    ) {
+      return value.code.trim().toUpperCase();
+    }
+  }
+  return null;
+};
+
 const UserReferral = () => {
   const [dashboard, setDashboard] = useState(null);
   const [settings, setSettings] = useState(null);
@@ -60,10 +79,7 @@ const UserReferral = () => {
     }
   };
 
-  const referralCode =
-    typeof dashboard?.code === "string"
-      ? dashboard.code
-      : dashboard?.code?.code || null;
+  const referralCode = pickReferralCode(dashboard);
   const activeSettings = dashboard?.settings || settings;
   const referralEnabled = activeSettings?.enabled !== false;
   const discountValue = activeSettings?.discountValue ?? 8;
@@ -72,6 +88,7 @@ const UserReferral = () => {
   const shareMessage = referralCode
     ? `Use my code ${referralCode} to get ${discountValue}% off your order at ${siteUrl}`
     : "";
+  const activity = Array.isArray(dashboard?.activity) ? dashboard.activity : [];
 
   const handleCopy = async () => {
     if (!referralCode) return;
@@ -263,6 +280,41 @@ const UserReferral = () => {
           )}
         </div>
       </div>
+
+      {/* Recent referrals — name only */}
+      {activity.length > 0 && (
+        <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-100">
+            <h3 className="text-sm font-black uppercase tracking-wider text-gray-800">
+              Recent Referrals
+            </h3>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {activity.slice(0, 10).map((row) => {
+              const name =
+                typeof row.refereeName === "string" && row.refereeName.trim()
+                  ? row.refereeName.trim()
+                  : "Friend";
+              const pts = Number(row.rewardPoints ?? 0);
+              const status = String(row.status || "").replace("_", " ");
+              return (
+                <div
+                  key={row._id || `${row.code}-${row.createdAt}`}
+                  className="px-5 py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-black text-gray-900 truncate">{name}</p>
+                    <p className="text-[11px] text-gray-400 capitalize">{status}</p>
+                  </div>
+                  <p className="text-sm font-black text-emerald-600 shrink-0">
+                    {row.rewardCredited ? `+${pts} pts` : `${pts} pts`}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Program Rules */}
       <div className="bg-amber-50/60 border border-amber-100 rounded-2xl p-5 space-y-2">

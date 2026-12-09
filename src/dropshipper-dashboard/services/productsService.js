@@ -44,8 +44,8 @@ function normalizeProduct(raw) {
     raw.dropshipPrice ?? primaryVariant.dropshipPrice ?? raw.dropshipPriceMin ?? raw.dropshipPriceMax ?? raw.costEstimate ?? 0
   );
   const suggestedRetailPrice = Number(
-    raw.suggestedRetailPrice ?? primaryVariant.suggestedRetailPrice ?? (dropshipPrice > 0 ? Math.round(dropshipPrice * 1.5) : 0)
-  );
+    raw.suggestedRetailPrice ?? primaryVariant.suggestedRetailPrice ?? 0
+  ) || (dropshipPrice > 0 ? Math.round(dropshipPrice * 1.5) : 0);
   const stock = Number(
     raw.stock ?? primaryVariant.quantity ?? primaryVariant.stock ?? (raw.trackInventory === false ? 999 : 0)
   );
@@ -115,7 +115,11 @@ function normalizeProduct(raw) {
     tags,
     rating: Number(raw.rating || 4.8),
     reviewCount: Number(raw.reviewCount || 18),
-    createdAt: raw.createdAt || primaryVariant.createdAt || (/* @__PURE__ */ new Date()).toISOString()
+    createdAt:
+      raw.createdAt ||
+      raw.updatedAt ||
+      primaryVariant.createdAt ||
+      (/* @__PURE__ */ new Date()).toISOString()
   };
 }
 const productsService = {
@@ -146,12 +150,14 @@ const productsService = {
     const primaryUrl = `/api/dropshipper/catalog/products?${queryString}`;
     const fallbackUrl = `/api/dropshipper/catalog/products?${queryString}`;
     let rawList = [];
+    let apiOk = false;
     try {
       let response = await apiFetch(primaryUrl);
       if (!response.ok) {
         response = await apiFetch(fallbackUrl);
       }
       if (response.ok) {
+        apiOk = true;
         const data = await response.json();
         rawList = Array.isArray(data) ? data : data.products || data.data || [];
       } else {
@@ -161,7 +167,8 @@ const productsService = {
       console.warn("Failed to fetch from backend catalog API:", err);
     }
     let items = rawList.map(normalizeProduct);
-    if (items.length === 0) {
+    // Only use mocks when API is unreachable — empty catalog must stay empty
+    if (items.length === 0 && !apiOk) {
       items = mockProducts.map(normalizeProduct);
     }
     if (categoryParam && categoryParam !== "all" && !isObjectId) {

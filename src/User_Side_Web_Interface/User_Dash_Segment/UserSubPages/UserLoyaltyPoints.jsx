@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
-  PauseCircle,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -105,21 +104,6 @@ const UserLoyaltyPoints = () => {
   }
 
   const balance = Number(wallet?.balance ?? 0);
-  const enabled = wallet?.settings?.enabled !== false;
-  if (!enabled && balance <= 0) {
-    return (
-      <div className="bg-gray-50 border border-gray-200 rounded-3xl p-10 text-center space-y-3">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 flex items-center justify-center text-[#F7A221]">
-          <PauseCircle size={28} />
-        </div>
-        <h3 className="text-lg font-black text-gray-900">Points Program Paused</h3>
-        <p className="text-sm text-gray-500 max-w-md mx-auto">
-          Points program is currently paused. Your existing balance remains safe in your wallet.
-        </p>
-      </div>
-    );
-  }
-
   const rupeePerPoint = Number(wallet?.settings?.redeemRupeePerPoint ?? 1);
   const currencyEstimate = balance * rupeePerPoint;
   const lifetimeEarned = Number(wallet?.lifetimeEarned ?? 0);
@@ -219,10 +203,16 @@ const UserLoyaltyPoints = () => {
               const meta = LEDGER_META[item.type] || { label: item.type, credit: null };
               const pts = Number(item.points ?? 0);
               const isCredit = meta.credit !== null ? meta.credit : pts >= 0;
+              const isReferralRow =
+                item.type === "referral_reward" || item.type === "referral_clawback";
+              const refereeName =
+                typeof item.refereeName === "string" && item.refereeName.trim()
+                  ? item.refereeName.trim()
+                  : null;
 
               return (
                 <div
-                  key={item.id}
+                  key={item.id || item._id}
                   className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-gray-50/60 transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0">
@@ -240,8 +230,26 @@ const UserLoyaltyPoints = () => {
                         {meta.label}
                       </p>
                       <p className="text-xs text-gray-500 truncate">
-                        {item.note || "Wallet transaction"}
-                        {item.orderId ? ` • Order ${item.orderId}` : ""}
+                        {isReferralRow && refereeName ? (
+                          item.type === "referral_reward" ? (
+                            <>
+                              <span className="font-bold text-gray-800">{refereeName}</span>
+                              {" used your referral code"}
+                            </>
+                          ) : (
+                            <>
+                              {"Referral reversed · "}
+                              <span className="font-bold text-gray-800">{refereeName}</span>
+                            </>
+                          )
+                        ) : (
+                          <>
+                            {item.note || "Wallet transaction"}
+                            {!isReferralRow && item.orderId
+                              ? ` • Order ${item.orderId}`
+                              : ""}
+                          </>
+                        )}
                       </p>
                       <p className="text-[11px] text-gray-400 mt-0.5">
                         {formatDate(item.createdAt)}

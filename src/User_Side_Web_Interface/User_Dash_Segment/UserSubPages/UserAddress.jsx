@@ -776,6 +776,10 @@ const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
     setFullNameFieldError(null);
 
     const payload = { ...form };
+    // Wipe-safe: never send empty legacy structured fields (preserves old DB values on edit).
+    ["houseNumber", "building", "floor", "area"].forEach((k) => {
+      if (!String(payload[k] ?? "").trim()) delete payload[k];
+    });
     Object.keys(payload).forEach((k) => {
       if (payload[k] === "") payload[k] = null;
     });
@@ -985,7 +989,7 @@ const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
                   <p className="text-[10px] font-black uppercase tracking-widest text-amber-500 mb-3">Delivery Summary</p>
                   <p className="text-sm font-black text-gray-900">{form.fullName}</p>
                   <p className="text-xs text-gray-500 font-medium">
-                    {[form.houseNumber, form.building, form.floor, form.area, form.landmark, form.addressLine1, form.addressLine2]
+                    {[form.addressLine1, form.addressLine2, form.landmark, form.houseNumber, form.building, form.floor, form.area]
                       .filter(Boolean).join(", ")}
                   </p>
                   <p className="text-xs font-bold text-gray-700">

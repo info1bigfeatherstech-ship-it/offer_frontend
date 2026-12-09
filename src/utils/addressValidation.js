@@ -1,6 +1,11 @@
 /**
  * Client-side address checks — keep rules aligned with backend:
- * `backend/utils/addressValidation.js`
+ * `backend/offerWaleBaba/utils/addressValidation.js`
+ *
+ * Customer form:
+ *   addressLine1* = House No. / Flat No. / Building Name
+ *   addressLine2* = Street / Road / Colony / Area / Village (system-wide mandatory)
+ * Legacy houseNumber / building / floor / area are optional.
  *
  * Shiprocket / Shipmozo street composition:
  *   line1 = houseNumber, building, floor, addressLine1
@@ -8,7 +13,10 @@
  * Combined length must be ≤ MAX_COURIER_COMBINED_STREET_CHARS (190).
  */
 
+/** Combined Line1+Line2 (no spaces) minimum — mirrors backend. */
 export const ADDRESS_LINE1_MIN_LEN = 10;
+/** Per-line minimum length for Address Line 1 / 2 fields. */
+export const ADDRESS_LINE_FIELD_MIN_LEN = 3;
 /** Per form addressLine field; courier combined cap is the hard shipping limit. */
 export const ADDRESS_LINE_MAX_LEN = 200;
 export const MAX_COURIER_COMBINED_STREET_CHARS = 190;
@@ -130,14 +138,14 @@ export function validateStreetLinesClient(addressLine1, addressLine2) {
   if (!line1) {
     return "Address Line 1 (House No. / Flat No. / Building Name) is required.";
   }
-  if (line1.length < 3) {
-    return "Address Line 1 must be at least 3 characters.";
+  if (line1.length < ADDRESS_LINE_FIELD_MIN_LEN) {
+    return `Address Line 1 must be at least ${ADDRESS_LINE_FIELD_MIN_LEN} characters.`;
   }
   if (!line2) {
     return "Address Line 2 (Street / Road / Colony / Area / Village) is required.";
   }
-  if (line2.length < 3) {
-    return "Address Line 2 must be at least 3 characters.";
+  if (line2.length < ADDRESS_LINE_FIELD_MIN_LEN) {
+    return `Address Line 2 must be at least ${ADDRESS_LINE_FIELD_MIN_LEN} characters.`;
   }
   if (line1.length > ADDRESS_LINE_MAX_LEN || line2.length > ADDRESS_LINE_MAX_LEN) {
     return `Each address line must be at most ${ADDRESS_LINE_MAX_LEN} characters.`;

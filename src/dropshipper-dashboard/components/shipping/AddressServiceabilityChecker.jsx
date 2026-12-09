@@ -118,6 +118,7 @@ const AddressServiceabilityChecker = ({
         prefillPincode: customerPincode,
         prefillWarehouse: warehousePincode,
         prefillAddress: addressLine,
+        prefillAddressLine1: addressLine,
         prefillCity: city,
         prefillState: stateName,
         prefillWeight: weightKg,
