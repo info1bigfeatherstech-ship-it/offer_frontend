@@ -814,8 +814,8 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
       icon: <JustArrivedIcon className="w-6 h-6 xl:w-8 xl:h-8 2xl:w-9 2xl:h-9" />,
     },
     {
-      label: "Festival Sale is Live",
-      shortLabel: "Festive Sale is Live",
+      label: "Sale is Live",
+      shortLabel: "Sale is Live",
       path: "/on-sale#tagProducts-top",
       icon: <FestivalSaleIcon className="w-6 h-6 xl:w-8 xl:h-8 2xl:w-9 2xl:h-9" />,
     },
@@ -1152,7 +1152,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                                gap-0 xl:gap-1 2xl:gap-1.5
                                hover:bg-amber-100/60 rounded-lg xl:rounded-xl transition-all duration-200 group"
                   >
-                    {link.label === "Festival Sale is Live" && (
+                    {link.label === "Sale is Live" && (
                       <span className="absolute top-1 right-1 flex h-2 w-2">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                         <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
@@ -1366,16 +1366,16 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                   <span className="group-hover:text-[#F7A221]">Just Arrived</span>
                 </Link>
 
-                {/* 6. Festive Sale */}
+                {/* 6. Sale is Live */}
                 <Link
                   to="/on-sale#tagProducts-top"
                   onClick={() => setIsMenuOpen(false)}
                   className="flex items-center gap-4 p-3 hover:bg-orange-50 rounded-xl transition-all font-bold text-sm group"
                 >
                   <span className="p-2 bg-gray-50 rounded-lg group-hover:scale-110 transition-transform">
-                    <ImageIcon src={SaleIcon} alt="Festive Sale is Live" animation="animate-flicker" />
+                    <ImageIcon src={SaleIcon} alt="Sale is Live" animation="animate-flicker" />
                   </span> 
-                  <span className="group-hover:text-[#F7A221]">Festive Sale is Live</span>
+                  <span className="group-hover:text-[#F7A221]">Sale is Live</span>
                 </Link>
 
                 {/* 7. Bulk */}
