@@ -559,7 +559,7 @@ const NavLogo = ({ className }) => {
         }
       }}
       aria-label="Offer Wale Baba"
-      className={`mix-blend-multiply brightness-[1.03] contrast-[1.03] ${className}`}
+      className={`mix-blend-multiply contrast-[1.18] [transform:translateZ(0)] ${className}`}
     />
   );
 };
@@ -881,14 +881,14 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
 
           {/* ══ MOBILE LAYOUT (lg:hidden) ════════════════════════════════════ */}
           <div className="lg:hidden">
-            <div className="relative flex min-w-0 flex-nowrap items-center gap-1.5 py-2.5 sm:gap-2 sm:py-3 md:py-4 border-b border-gray-100">
+            <div className="relative flex min-w-0 flex-nowrap items-center gap-1 py-0.5 sm:gap-2 sm:py-1 md:py-1.5 border-b border-gray-100">
 
               {/* Logo */}
               <Link
                 to="/"
                 aria-label="Offer Wale Baba home"
                 onClick={handleHomeClick}
-                className="inline-flex h-[4.5rem] w-[4.5rem] sm:h-20 sm:w-20 md:h-[5.5rem] md:w-[5.5rem] shrink-0 items-center justify-center self-center"
+                className="inline-flex h-[7.75rem] w-[7.75rem] sm:h-[8.5rem] sm:w-[8.5rem] md:h-[9.5rem] md:w-[9.5rem] -my-2 shrink-0 items-center justify-center self-center"
               >
                 <NavLogo className="block h-full w-full object-contain object-center pointer-events-none" />
               </Link>
