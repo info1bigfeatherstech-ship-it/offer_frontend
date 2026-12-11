@@ -888,7 +888,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                 to="/"
                 aria-label="Offer Wale Baba home"
                 onClick={handleHomeClick}
-                className="inline-flex h-[7.75rem] w-[7.75rem] sm:h-[8.5rem] sm:w-[8.5rem] md:h-[9.5rem] md:w-[9.5rem] -my-2 shrink-0 items-center justify-center self-center"
+                className="inline-flex h-[6.5rem] w-[6.5rem] sm:h-[7.25rem] sm:w-[7.25rem] md:h-[8rem] md:w-[8rem] -my-2 shrink-0 items-center justify-center self-center"
               >
                 <NavLogo className="block h-full w-full object-contain object-center pointer-events-none" />
               </Link>

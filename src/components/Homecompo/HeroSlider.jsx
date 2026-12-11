@@ -187,9 +187,9 @@ const HeroSlider = () => {
         /* ── Outer section ───────────────────────────────── */
         /*
          * padding-left / padding-right make room for the arrows
-         * that sit OUTSIDE the swiper rail.
-         * On desktop: 44px each side.
-         * On mobile:  32px each side.
+         * that sit OUTSIDE the swiper rail on desktop.
+         * On smaller devices arrows are hidden, so side padding
+         * shrinks and the banner uses more of the screen width.
          */
         .hs-root {
           position: relative;
@@ -200,9 +200,15 @@ const HeroSlider = () => {
           overflow: hidden;
         }
 
+        @media (max-width: 1023px) {
+          .hs-root {
+            padding: 0 12px 32px;
+          }
+        }
+
         @media (max-width: 479px) {
           .hs-root {
-            padding: 0 32px 32px;
+            padding: 0 8px 28px;
           }
         }
 
@@ -360,18 +366,11 @@ const HeroSlider = () => {
         .hs-prev { left: 4px; }
         .hs-next { right: 4px; }
 
-        /* Slightly smaller on mobile */
-        @media (max-width: 479px) {
+        /* Hide arrows on tablet / mobile — swipe + dots instead */
+        @media (max-width: 1023px) {
           .hs-nav {
-            width: 30px;
-            height: 30px;
+            display: none !important;
           }
-          .hs-nav svg {
-            width: 13px;
-            height: 13px;
-          }
-          .hs-prev { left: 2px; }
-          .hs-next { right: 2px; }
         }
 
         /* ── Pagination dots ─────────────────────────────── */
