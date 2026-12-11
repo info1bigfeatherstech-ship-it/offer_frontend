@@ -344,7 +344,7 @@ const GuestAccountDropdown = ({ onLogin, onClose, dropdownRef }) => {
             <p className="text-sm font-bold text-gray-800 group-hover:text-black">Become a Dropshipper</p>
             <p className="text-[11px] text-gray-500">Apply &amp; sell with us</p>
           </div>
-        </button> */}
+        </button> 
       </div>
     </div>
   );
