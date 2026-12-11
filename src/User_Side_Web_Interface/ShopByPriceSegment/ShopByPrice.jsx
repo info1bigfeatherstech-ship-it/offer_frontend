@@ -368,7 +368,7 @@ const ShopByPrice = () => {
           </div>
         </aside>
 
-        <div className="flex-1">
+        <div className="flex-1 min-h-[max(90vh,850px)]">
           <div className="flex items-center justify-between mb-6">
             {/* <div className="flex items-center gap-4">
               <p className="text-xs font-semibold uppercase text-zinc-800 tracking-[0.1em]">Sort By:</p>

@@ -405,20 +405,7 @@ const TagProducts = (props) => {
 
   const handleRetry = useCallback(() => resetPage(), [resetPage]);
 
-  // ── Scroll to section when filters/sort changes ────────────────────────────
-  useEffect(() => {
-    setTimeout(() => {
-      const element = document.getElementById("tagProducts-grid");
-      if (element) {
-        const elementPosition = element.getBoundingClientRect().top + window.scrollY;
-        const offsetPosition = elementPosition - 800; // 120px offset from top
-        window.scrollTo({
-          top: offsetPosition,
-          behavior: "smooth"
-        });
-      }
-    }, 0);
-  }, [filters, sortBy]);
+  // Keep scroll position stable when filters/sort change (no jump to top or footer).
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -556,7 +543,7 @@ const TagProducts = (props) => {
           </div>
 
           {/* Content */}
-          <div className="relative min-h-[60vh]">
+          <div className="relative min-h-[max(90vh,850px)]">
 
             {/* ERROR */}
             {hasError && (

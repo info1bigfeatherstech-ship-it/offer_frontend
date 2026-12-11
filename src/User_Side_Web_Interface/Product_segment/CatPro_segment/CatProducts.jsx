@@ -824,7 +824,7 @@ const CatProducts = () => {
             </div>
 
             {/* --- Content --- */}
-            <div className="relative min-h-[90vh]">
+            <div className="relative min-h-[max(90vh,850px)]">
 
               {/* ERROR */}
               {hasError && (
