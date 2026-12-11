@@ -243,7 +243,7 @@ const UserAccountDropdown = ({ user, badge = null, onLogout, onClose, dropdownRe
     { icon: <UserCircle size={16} />, label: 'My Profile', path: '/account/userprofile' },
     { icon: <Heart size={16} />, label: 'My Wishlist', path: '/account/userwishlist' },
     { icon: <ShoppingCart size={16} />, label: 'My Orders', path: '/account/userorders' },
-    { icon: <Award size={16} />, label: 'Loyalty Badges', path: '/account/badges' },
+    // { icon: <Award size={16} />, label: 'Loyalty Badges', path: '/account/badges' },
     {
       icon: <Bell size={16} />,
       label: unreadCount > 0 ? `Notifications (${unreadCount > 9 ? '9+' : unreadCount})` : 'Notifications',
@@ -344,7 +344,7 @@ const GuestAccountDropdown = ({ onLogin, onClose, dropdownRef }) => {
             <p className="text-sm font-bold text-gray-800 group-hover:text-black">Become a Dropshipper</p>
             <p className="text-[11px] text-gray-500">Apply &amp; sell with us</p>
           </div>
-        </button>
+        </button> */}
       </div>
     </div>
   );

@@ -326,159 +326,178 @@ const UserWallet = ({ initialSection = "overview" } = {}) => {
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
+    // <div className="space-y-5">
+    //   <div className="flex items-start justify-between gap-3">
+    //     <div>
+    //       <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
+    //         My Wallet
+    //       </h2>
+    //       <p className="text-xs text-gray-500 mt-0.5">
+    //         Loyalty, store credit &amp; referrals — all in one place. Redeem at
+    //         checkout.
+    //       </p>
+    //     </div>
+    //     <button
+    //       type="button"
+    //       onClick={() => {
+    //         setLoading(true);
+    //         loadSummary();
+    //       }}
+    //       className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-black hover:border-gray-300 transition-colors cursor-pointer shrink-0"
+    //       title="Refresh wallet"
+    //     >
+    //       <RefreshCw size={16} />
+    //     </button>
+    //   </div>
+
+    //   {/* Total redeemable */}
+    //   <div className="bg-black text-white rounded-3xl p-5 sm:p-6 shadow-md">
+    //     <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-gray-400">
+    //       <Wallet size={14} className="text-[#F7A221]" />
+    //       Total redeemable
+    //     </div>
+    //     <p className="mt-2 text-3xl sm:text-4xl font-black text-[#F7A221] tabular-nums">
+    //       ₹{Number(s.totalInr).toLocaleString("en-IN")}
+    //     </p>
+    //     <p className="text-xs text-gray-400 mt-1">
+    //       Loyalty ₹{Number(s.loyaltyInr).toLocaleString("en-IN")} + Store credit
+    //       ₹{Number(s.creditInr).toLocaleString("en-IN")}
+    //     </p>
+    //   </div>
+
+    //   {/* Refer promo — always visible so users discover share/code */}
+    //   {section !== "refer" ? referPromoCard : null}
+
+    //   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    //     <button
+    //       type="button"
+    //       onClick={() => setSection("loyalty")}
+    //       className="text-left bg-white border border-gray-200 rounded-2xl p-4 hover:border-[#F7A221]/60 hover:shadow-sm transition-all cursor-pointer"
+    //     >
+    //       <div className="flex items-center justify-between gap-2">
+    //         <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+    //           Loyalty points
+    //         </span>
+    //         <Coins size={16} className="text-[#F7A221]" />
+    //       </div>
+    //       <p className="text-xl font-black text-gray-900 mt-2 tabular-nums">
+    //         {Number(s.loyaltyBalance).toLocaleString("en-IN")} pts
+    //       </p>
+    //       <p className="text-xs text-gray-500 mt-0.5">
+    //         ≈ ₹{Number(s.loyaltyInr).toLocaleString("en-IN")} · orders &amp;
+    //         referrals
+    //       </p>
+    //     </button>
+
+    //     <button
+    //       type="button"
+    //       onClick={() => setSection("refer")}
+    //       className="text-left bg-white border border-gray-200 rounded-2xl p-4 hover:border-[#F7A221]/60 hover:shadow-sm transition-all cursor-pointer"
+    //     >
+    //       <div className="flex items-center justify-between gap-2">
+    //         <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+    //           Referral earned
+    //         </span>
+    //         <Gift size={16} className="text-emerald-600" />
+    //       </div>
+    //       <p className="text-xl font-black text-gray-900 mt-2 tabular-nums">
+    //         +{Number(s.referralPointsAwarded).toLocaleString("en-IN")} pts
+    //       </p>
+    //       <p className="text-xs text-gray-500 mt-0.5">
+    //         {Number(s.completedReferrals)} successful · goes to loyalty balance
+    //       </p>
+    //     </button>
+
+    //     <button
+    //       type="button"
+    //       onClick={() => setSection("credit")}
+    //       className="text-left bg-white border border-gray-200 rounded-2xl p-4 hover:border-emerald-400/60 hover:shadow-sm transition-all cursor-pointer"
+    //     >
+    //       <div className="flex items-center justify-between gap-2">
+    //         <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+    //           Store credit
+    //         </span>
+    //         <Wallet size={16} className="text-emerald-600" />
+    //       </div>
+    //       <p className="text-xl font-black text-gray-900 mt-2 tabular-nums">
+    //         {Number(s.creditBalance).toLocaleString("en-IN")} pts
+    //       </p>
+    //       <p className="text-xs text-gray-500 mt-0.5">
+    //         ≈ ₹{Number(s.creditInr).toLocaleString("en-IN")} · returns &amp;
+    //         settlements
+    //       </p>
+    //     </button>
+    //   </div>
+
+    //   {/* Section switcher */}
+    //   <div className="flex gap-1.5 overflow-x-auto pb-0.5 -mx-0.5 px-0.5 scrollbar-none">
+    //     {SECTIONS.map((item) => {
+    //       const active = section === item.id;
+    //       return (
+    //         <button
+    //           key={item.id}
+    //           type="button"
+    //           onClick={() => setSection(item.id)}
+    //           className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wide transition-colors cursor-pointer ${
+    //             active
+    //               ? "bg-black text-white"
+    //               : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"
+    //           }`}
+    //         >
+    //           {item.label}
+    //         </button>
+    //       );
+    //     })}
+    //   </div>
+
+    //   {section === "overview" ? (
+    //     <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
+    //       <h3 className="text-sm font-black text-gray-900">Activity history</h3>
+    //       <p className="text-xs text-gray-500">
+    //         See full loyalty or store-credit ledger. Referral code is already
+    //         above — use Copy / WhatsApp anytime.
+    //       </p>
+    //       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+    //         {[
+    //           { id: "loyalty", label: "Loyalty history" },
+    //           { id: "credit", label: "Store credit history" },
+    //         ].map((action) => (
+    //           <button
+    //             key={action.id}
+    //             type="button"
+    //             onClick={() => setSection(action.id)}
+    //             className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-800 hover:bg-gray-50 cursor-pointer"
+    //           >
+    //             <span>{action.label}</span>
+    //             <ArrowRight size={14} className="text-gray-400" />
+    //           </button>
+    //         ))}
+    //       </div>
+    //     </div>
+    //   ) : null}
+
+    //   {section === "loyalty" ? <UserLoyaltyPoints embedded /> : null}
+    //   {section === "credit" ? <UserCreditPoints embedded /> : null}
+    //   {section === "refer" ? <UserReferral embedded /> : null}
+    // </div>
+    <div className="py-6">
+      <div className="rounded-3xl border border-amber-200/80 bg-gradient-to-b from-[#FFFDF7] to-white p-8 sm:p-10 text-center shadow-sm space-y-4">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-black text-[#F7A221] shadow-sm">
+          <Wallet size={22} />
+        </div>
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
-            My Wallet
-          </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Loyalty, store credit &amp; referrals — all in one place. Redeem at
-            checkout.
-          </p>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-800">
+            <Sparkles size={12} className="text-[#F7A221]" />
+            Launching Soon
+          </span>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setLoading(true);
-            loadSummary();
-          }}
-          className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-black hover:border-gray-300 transition-colors cursor-pointer shrink-0"
-          title="Refresh wallet"
-        >
-          <RefreshCw size={16} />
-        </button>
-      </div>
-
-      {/* Total redeemable */}
-      <div className="bg-black text-white rounded-3xl p-5 sm:p-6 shadow-md">
-        <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-gray-400">
-          <Wallet size={14} className="text-[#F7A221]" />
-          Total redeemable
-        </div>
-        <p className="mt-2 text-3xl sm:text-4xl font-black text-[#F7A221] tabular-nums">
-          ₹{Number(s.totalInr).toLocaleString("en-IN")}
-        </p>
-        <p className="text-xs text-gray-400 mt-1">
-          Loyalty ₹{Number(s.loyaltyInr).toLocaleString("en-IN")} + Store credit
-          ₹{Number(s.creditInr).toLocaleString("en-IN")}
+        <h2 className="text-xl sm:text-2xl font-black tracking-tight text-gray-900">
+          My Wallet
+        </h2>
+        <p className="mx-auto max-w-md text-sm text-gray-500 leading-relaxed">
+          Loyalty points, store credit, and referral rewards are launching soon. Stay tuned!
         </p>
       </div>
-
-      {/* Refer promo — always visible so users discover share/code */}
-      {section !== "refer" ? referPromoCard : null}
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <button
-          type="button"
-          onClick={() => setSection("loyalty")}
-          className="text-left bg-white border border-gray-200 rounded-2xl p-4 hover:border-[#F7A221]/60 hover:shadow-sm transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-              Loyalty points
-            </span>
-            <Coins size={16} className="text-[#F7A221]" />
-          </div>
-          <p className="text-xl font-black text-gray-900 mt-2 tabular-nums">
-            {Number(s.loyaltyBalance).toLocaleString("en-IN")} pts
-          </p>
-          <p className="text-xs text-gray-500 mt-0.5">
-            ≈ ₹{Number(s.loyaltyInr).toLocaleString("en-IN")} · orders &amp;
-            referrals
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSection("refer")}
-          className="text-left bg-white border border-gray-200 rounded-2xl p-4 hover:border-[#F7A221]/60 hover:shadow-sm transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-              Referral earned
-            </span>
-            <Gift size={16} className="text-emerald-600" />
-          </div>
-          <p className="text-xl font-black text-gray-900 mt-2 tabular-nums">
-            +{Number(s.referralPointsAwarded).toLocaleString("en-IN")} pts
-          </p>
-          <p className="text-xs text-gray-500 mt-0.5">
-            {Number(s.completedReferrals)} successful · goes to loyalty balance
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSection("credit")}
-          className="text-left bg-white border border-gray-200 rounded-2xl p-4 hover:border-emerald-400/60 hover:shadow-sm transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-              Store credit
-            </span>
-            <Wallet size={16} className="text-emerald-600" />
-          </div>
-          <p className="text-xl font-black text-gray-900 mt-2 tabular-nums">
-            {Number(s.creditBalance).toLocaleString("en-IN")} pts
-          </p>
-          <p className="text-xs text-gray-500 mt-0.5">
-            ≈ ₹{Number(s.creditInr).toLocaleString("en-IN")} · returns &amp;
-            settlements
-          </p>
-        </button>
-      </div>
-
-      {/* Section switcher */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5 -mx-0.5 px-0.5 scrollbar-none">
-        {SECTIONS.map((item) => {
-          const active = section === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSection(item.id)}
-              className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wide transition-colors cursor-pointer ${
-                active
-                  ? "bg-black text-white"
-                  : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {section === "overview" ? (
-        <div className="bg-white border border-gray-200 rounded-2xl p-5 space-y-3">
-          <h3 className="text-sm font-black text-gray-900">Activity history</h3>
-          <p className="text-xs text-gray-500">
-            See full loyalty or store-credit ledger. Referral code is already
-            above — use Copy / WhatsApp anytime.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {[
-              { id: "loyalty", label: "Loyalty history" },
-              { id: "credit", label: "Store credit history" },
-            ].map((action) => (
-              <button
-                key={action.id}
-                type="button"
-                onClick={() => setSection(action.id)}
-                className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-800 hover:bg-gray-50 cursor-pointer"
-              >
-                <span>{action.label}</span>
-                <ArrowRight size={14} className="text-gray-400" />
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {section === "loyalty" ? <UserLoyaltyPoints embedded /> : null}
-      {section === "credit" ? <UserCreditPoints embedded /> : null}
-      {section === "refer" ? <UserReferral embedded /> : null}
     </div>
   );
 };
