@@ -147,10 +147,10 @@ const FilterPanel = ({ filters, toggleFilter, clearFilters, activeFilterCount })
       <h4 className="text-[11px] font-bold uppercase tracking-[0.15em] text-zinc-800 mb-4">Discount</h4>
       <div className="space-y-1.5">
         {[
-          { label: "Under 10%", val: "u10" },
-          // { label: "10% or more", val: "10" },
-          { label: "25% or more", val: "25" },
-          { label: "50% or more", val: "50" },
+          { label: "Below 10%", val: "u10" },
+          { label: "10% - 25%", val: "10-25" },
+          { label: "25% - 50%", val: "25-50" },
+          { label: "Above 50%", val: "o50" },
         ].map(({ label, val }) => (
           <label key={val} className="flex items-center gap-3 cursor-pointer group">
             <div
@@ -367,8 +367,9 @@ const TagProducts = (props) => {
       if (filters.discount.length > 0) {
         const discountMatch = filters.discount.some((d) => {
           if (d === "u10") return discount < 10;
-          if (d === "25")  return discount >= 25;
-          if (d === "50")  return discount >= 50;
+          if (d === "10-25") return discount >= 10 && discount < 25;
+          if (d === "25-50") return discount >= 25 && discount < 50;
+          if (d === "o50") return discount >= 50;
           return false;
         });
         if (!discountMatch) return false;
