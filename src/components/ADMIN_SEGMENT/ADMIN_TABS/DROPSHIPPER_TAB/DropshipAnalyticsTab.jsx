@@ -13,7 +13,12 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { getDropshipperAnalytics } from "../../../../SERVICES/adminDropshipperApi";
-import { apiErrorMessage, formatDateTime, formatInr } from "./dropshipperFormat";
+import {
+  apiErrorMessage,
+  formatDateTime,
+  formatInr,
+  partnerDisplayName,
+} from "./dropshipperFormat";
 import DropshipperPartnerDetail from "./DropshipperPartnerDetail";
 
 function StatCard({ label, value, hint, icon: Icon, tone = "slate" }) {
@@ -292,9 +297,11 @@ export default function DropshipAnalyticsTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {partners.map((row) => (
+                {partners.map((row) => {
+                  const name = partnerDisplayName(row, row.displayName || "Partner");
+                  return (
                   <tr
-                    key={row.dropshipperId || row.displayName}
+                    key={row.dropshipperId || name}
                     className="group cursor-pointer transition hover:bg-amber-50/40"
                     onClick={() => {
                       if (row.dropshipperId) setDetailId(row.dropshipperId);
@@ -303,11 +310,11 @@ export default function DropshipAnalyticsTab() {
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">
                         <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 text-[11px] font-black text-amber-900 ring-1 ring-amber-200/60">
-                          {partnerInitials(row.displayName)}
+                          {partnerInitials(name)}
                         </span>
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-gray-900">
-                            {row.displayName}
+                            {name}
                           </p>
                           <p className="truncate text-[11px] text-gray-500">
                             {[row.email, row.phone].filter(Boolean).join(" · ") || "—"}
@@ -350,7 +357,8 @@ export default function DropshipAnalyticsTab() {
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

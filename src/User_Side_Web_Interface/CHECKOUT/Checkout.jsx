@@ -335,6 +335,7 @@ const CheckoutStepBackButton = ({ onClick, children = "Back" }) => (
 
 /**
  * Payment-step cart strip (display-only). Parent controls sticky positioning.
+ * Industry-standard order: Item total → Shipping → Discounts → Amount to pay.
  */
 const CartSummaryCompact = ({
   quote,
@@ -346,15 +347,97 @@ const CartSummaryCompact = ({
   shippingDeferred = false,
   showShipping = false,
 }) => {
-  const total = quote?.amountPayable ?? 0;
+  const payable = Number(quote?.amountPayable ?? 0);
   const shipping = Number(quote?.deliveryCharges) || 0;
-  const displayTotal = shippingDeferred ? Math.max(0, total - shipping) : total;
+  const taxes = Math.max(0, Number(quote?.taxes ?? 0));
+  const promoDiscount = Math.max(0, Number(quote?.promotionDiscount ?? 0));
+  const loyaltyDiscount = Math.max(
+    0,
+    Number(quote?.loyaltyDiscount ?? quote?.loyaltyPointsDiscount ?? 0)
+  );
+  const creditDiscount = Math.max(0, Number(quote?.creditDiscount ?? 0));
+  const badgeDiscount = Math.max(0, Number(quote?.badgeOfferApplied?.discountInr ?? 0));
+  const loyaltyPts = Number(quote?.loyaltyPointsRedeemed ?? 0);
+  const creditPts = Number(quote?.creditPointsRedeemed ?? 0);
+
+  const referralLabel =
+    (typeof quote?.referralApplied === "object" && quote?.referralApplied?.code) ||
+    (typeof quote?.referralApplied === "string" ? quote.referralApplied : "") ||
+    quote?.appliedReferralCode ||
+    "";
+  const promoLabel =
+    quote?.couponApplied ||
+    referralLabel ||
+    null;
+
+  const discountRows = [];
+  if (promoDiscount > 0.009) {
+    discountRows.push({
+      key: "promo",
+      label: promoLabel ? `Discount (${promoLabel})` : "Discount",
+      amount: promoDiscount,
+    });
+  }
+  if (loyaltyDiscount > 0.009) {
+    discountRows.push({
+      key: "loyalty",
+      label: loyaltyPts > 0 ? `Loyalty points (${loyaltyPts} pts)` : "Loyalty points",
+      amount: loyaltyDiscount,
+    });
+  }
+  if (creditDiscount > 0.009) {
+    discountRows.push({
+      key: "credit",
+      label: creditPts > 0 ? `Store credit (${creditPts} pts)` : "Store credit",
+      amount: creditDiscount,
+    });
+  }
+  if (badgeDiscount > 0.009) {
+    const badgeTitle =
+      quote?.badgeOfferApplied?.title ||
+      quote?.badgeOfferApplied?.badgeName ||
+      "Member offer";
+    discountRows.push({
+      key: "badge",
+      label: badgeTitle,
+      amount: badgeDiscount,
+    });
+  }
+
+  const totalDiscounts = discountRows.reduce((sum, row) => sum + row.amount, 0);
+  const hasDiscounts = totalDiscounts > 0.009;
+  const shippingKnown = showShipping && !shippingDeferred;
+  const shippingInPayable = !shippingDeferred;
+
+  // Final amount shown (exclude unresolved shipping while payment choice pending)
+  const displayPayable = shippingDeferred
+    ? Math.max(0, payable - shipping)
+    : payable;
+
+  // Merchandise before promo/points (shipping & tax listed separately)
+  const quotedItemTotal = Number(quote?.itemsSubtotal ?? quote?.subtotal ?? 0);
+  const itemTotal =
+    quotedItemTotal > 0
+      ? quotedItemTotal
+      : Math.max(
+          0,
+          displayPayable +
+            totalDiscounts -
+            (shippingInPayable && shippingKnown ? shipping : 0) -
+            taxes
+        );
+
+  const showBreakdown = shippingKnown || shippingDeferred || hasDiscounts || taxes > 0.009;
+
   const hasPartial =
     showPartial &&
     payNow != null &&
     Number.isFinite(Number(payNow)) &&
     balanceCod != null &&
     Number.isFinite(Number(balanceCod));
+
+  const rowLabel = { fontSize: 11, color: "#6b7280", fontWeight: 700 };
+  const rowValue = { fontSize: 12, color: "#111", fontWeight: 800 };
 
   return (
     <div
@@ -377,26 +460,79 @@ const CartSummaryCompact = ({
             <Loader2 size={12} className="animate-spin shrink-0" style={{ color: "#9ca3af" }} />
           ) : null}
         </div>
-        <span className="font-black shrink-0" style={{ fontSize: 14, color: "#111" }}>
-          {fmt(displayTotal)}
-        </span>
+        {!showBreakdown ? (
+          <span className="font-black shrink-0" style={{ fontSize: 14, color: "#111" }}>
+            {fmt(displayPayable)}
+          </span>
+        ) : null}
       </div>
 
-      {shippingDeferred ? (
-        <p className="mt-1.5" style={{ fontSize: 11, color: "#6b7280", margin: 0 }}>
-          Shipping is added after you choose Full / Partial / COD.
-        </p>
-      ) : null}
-
-      {showShipping && !shippingDeferred ? (
-        <div className="mt-2 pt-2 space-y-1" style={{ borderTop: "1px dashed #e8dfd0" }}>
+      {showBreakdown ? (
+        <div className="mt-2 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span style={{ fontSize: 11, color: "#6b7280", fontWeight: 700 }}>Shipping</span>
-            <span
-              className="font-black"
-              style={{ fontSize: 12, color: shipping === 0 ? "#15803D" : "#111" }}
-            >
-              {shipping === 0 ? "FREE" : fmt(shipping)}
+            <span style={rowLabel}>Item total</span>
+            <span className="shrink-0" style={rowValue}>
+              {fmt(itemTotal)}
+            </span>
+          </div>
+
+          {shippingDeferred ? (
+            <div className="flex items-center justify-between gap-2">
+              <span style={rowLabel}>Shipping</span>
+              <span className="shrink-0" style={{ ...rowValue, color: "#9ca3af", fontSize: 11 }}>
+                After payment choice
+              </span>
+            </div>
+          ) : null}
+
+          {shippingKnown ? (
+            <div className="flex items-center justify-between gap-2">
+              <span style={rowLabel}>Shipping</span>
+              <span
+                className="shrink-0"
+                style={{
+                  ...rowValue,
+                  color: shipping === 0 ? "#15803D" : "#111",
+                }}
+              >
+                {shipping === 0 ? "FREE" : fmt(shipping)}
+              </span>
+            </div>
+          ) : null}
+
+          {taxes > 0.009 ? (
+            <div className="flex items-center justify-between gap-2">
+              <span style={rowLabel}>Other taxes</span>
+              <span className="shrink-0" style={rowValue}>
+                {fmt(taxes)}
+              </span>
+            </div>
+          ) : null}
+
+          {discountRows.map((row) => (
+            <div key={row.key} className="flex items-start justify-between gap-2">
+              <span
+                className="min-w-0 truncate"
+                style={{ fontSize: 11, color: "#15803D", fontWeight: 700 }}
+                title={row.label}
+              >
+                {row.label}
+              </span>
+              <span className="font-black shrink-0" style={{ fontSize: 12, color: "#15803D" }}>
+                − {fmt(row.amount)}
+              </span>
+            </div>
+          ))}
+
+          <div
+            className="flex items-center justify-between gap-2 pt-1.5"
+            style={{ borderTop: "1px dashed #e8dfd0" }}
+          >
+            <span className="font-black" style={{ fontSize: 12, color: "#111" }}>
+              Amount to pay
+            </span>
+            <span className="font-black shrink-0" style={{ fontSize: 15, color: "#111" }}>
+              {fmt(displayPayable)}
             </span>
           </div>
         </div>
@@ -405,7 +541,7 @@ const CartSummaryCompact = ({
       {hasPartial ? (
         <div className="mt-2 pt-2 space-y-1" style={{ borderTop: "1px dashed #e8dfd0" }}>
           <div className="flex items-center justify-between gap-2">
-            <span style={{ fontSize: 11, color: "#6b7280", fontWeight: 700 }}>
+            <span style={rowLabel}>
               Pay now{partialPercentLabel ? ` (${partialPercentLabel}%)` : ""}
             </span>
             <span className="font-black" style={{ fontSize: 12, color: "#F7A221" }}>
@@ -413,9 +549,7 @@ const CartSummaryCompact = ({
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span style={{ fontSize: 11, color: "#6b7280", fontWeight: 700 }}>
-              Balance COD on delivery
-            </span>
+            <span style={rowLabel}>Balance COD on delivery</span>
             <span className="font-black" style={{ fontSize: 12, color: "#111" }}>
               {fmt(balanceCod)}
             </span>
@@ -639,6 +773,12 @@ const OrderSummaryCard = ({
 
   const subtotal = quote?.itemsSubtotal ?? 0;
   const discount = quote?.promotionDiscount ?? 0;
+  const loyaltyDiscount = Math.max(
+    0,
+    Number(quote?.loyaltyDiscount ?? quote?.loyaltyPointsDiscount ?? 0)
+  );
+  const creditDiscount = Math.max(0, Number(quote?.creditDiscount ?? 0));
+  const badgeDiscount = Math.max(0, Number(quote?.badgeOfferApplied?.discountInr ?? 0));
   const delivery = quote?.deliveryCharges ?? 0;
   const gst = quote?.taxes ?? 0;
   const cartSubtotalFallback = cartItems.reduce((sum, item) => {
@@ -650,6 +790,12 @@ const OrderSummaryCard = ({
   const deferShipping =
     shippingDeferred && !hideShipping && quote?.deliveryMode !== "same_day";
   const total = deferShipping ? Math.max(0, quotedTotal - delivery) : quotedTotal;
+  const referralCodeLabel =
+    (typeof quote?.referralApplied === "object" && quote?.referralApplied?.code) ||
+    (typeof quote?.referralApplied === "string" ? quote.referralApplied : "") ||
+    quote?.appliedReferralCode ||
+    "";
+  const promoCodeLabel = quote?.couponApplied || referralCodeLabel || "";
 
   const psych = useMemo(
     () => computeCheckoutPsychologyPricing(cartItems, quote),
@@ -894,13 +1040,52 @@ const OrderSummaryCard = ({
               </div>
             ) : null}
             {discount > 0 ? (
-              <div className="flex justify-between items-center">
-                <span style={{ fontSize: 13, color: "#6b7280" }}>
-                  Additional discount
-                  {quote?.couponApplied ? ` (${quote.couponApplied})` : ""}
+              <div className="flex justify-between items-center gap-2">
+                <span className="min-w-0 truncate" style={{ fontSize: 13, color: "#6b7280" }}>
+                  {promoCodeLabel
+                    ? `Discount (${promoCodeLabel})`
+                    : "Additional discount"}
                 </span>
-                <span style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
+                <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
                   - {fmt(discount)}
+                </span>
+              </div>
+            ) : null}
+            {loyaltyDiscount > 0 ? (
+              <div className="flex justify-between items-center gap-2">
+                <span className="min-w-0 truncate" style={{ fontSize: 13, color: "#6b7280" }}>
+                  Loyalty points
+                  {quote?.loyaltyPointsRedeemed
+                    ? ` (${quote.loyaltyPointsRedeemed} pts)`
+                    : ""}
+                </span>
+                <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
+                  - {fmt(loyaltyDiscount)}
+                </span>
+              </div>
+            ) : null}
+            {creditDiscount > 0 ? (
+              <div className="flex justify-between items-center gap-2">
+                <span className="min-w-0 truncate" style={{ fontSize: 13, color: "#6b7280" }}>
+                  Store credit
+                  {quote?.creditPointsRedeemed
+                    ? ` (${quote.creditPointsRedeemed} pts)`
+                    : ""}
+                </span>
+                <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
+                  - {fmt(creditDiscount)}
+                </span>
+              </div>
+            ) : null}
+            {badgeDiscount > 0 ? (
+              <div className="flex justify-between items-center gap-2">
+                <span className="min-w-0 truncate" style={{ fontSize: 13, color: "#6b7280" }}>
+                  {quote?.badgeOfferApplied?.title ||
+                    quote?.badgeOfferApplied?.badgeName ||
+                    "Member offer"}
+                </span>
+                <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
+                  - {fmt(badgeDiscount)}
                 </span>
               </div>
             ) : null}
@@ -3192,8 +3377,18 @@ const Checkout = () => {
                 )}
               </div>
 
-              {/* -- Badge Member Offers Selector -- */}
+              {/* -- Badge Member Offers Selector (only real earned badge members) -- */}
               {(() => {
+                const hasEarnedBadge = Boolean(
+                  badgeData?.currentBadge &&
+                    (badgeData.currentBadge._id ||
+                      badgeData.currentBadge.id ||
+                      badgeData.currentBadge.slug ||
+                      badgeData.currentBadge.name)
+                );
+                // Non-members must never see badge perk UI (even if offers array is stale)
+                if (!hasEarnedBadge) return null;
+
                 const checkoutBadgeOffers = (badgeData?.activeOffers || []).filter(
                   (o) => o.claimMode === "order_checkout" && o.canClaim
                 );
@@ -3204,7 +3399,9 @@ const Checkout = () => {
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="font-black uppercase" style={{ fontSize: 10, color: "#9ca3af", letterSpacing: "0.06em" }}>
-                          {badgeData?.currentBadge?.name ? `${badgeData.currentBadge.name} Member Perks` : "Member Badge Offers"}
+                          {badgeData.currentBadge.name
+                            ? `${badgeData.currentBadge.name} Member Perks`
+                            : "Member Badge Offers"}
                         </p>
                         <p className="text-xs font-bold text-gray-900 mt-0.5">
                           Exclusive offers unlocked by your badge (1 benefit per order)

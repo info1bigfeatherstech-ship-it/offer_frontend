@@ -109,7 +109,15 @@ const RegisterPage = () => {
     };
   }, [idProofPreview, businessProofPreview]);
   const amount = settings?.subscriptionAmountInr;
-  const years = settings?.subscriptionYears || 1;
+  const durationLabel =
+    settings?.subscriptionDurationLabel ||
+    (settings?.subscriptionDurationMonths
+      ? `${settings.subscriptionDurationMonths} month${
+          Number(settings.subscriptionDurationMonths) === 1 ? "" : "s"
+        }`
+      : settings?.subscriptionYears
+        ? `${settings.subscriptionYears} year${Number(settings.subscriptionYears) === 1 ? "" : "s"}`
+        : "1 year");
   const registrationOpen = settings?.registrationOpen !== false;
   const buildPayload = () => ({
     fullName: form.fullName.trim(),
@@ -182,7 +190,7 @@ const RegisterPage = () => {
       amount: rz.amount,
       currency: rz.currency || "INR",
       name: "OfferwaleBaba Dropship",
-      description: `Dropshipper subscription \u2014 ${years} year`,
+      description: `Dropshipper subscription \u2014 ${durationLabel}`,
       order_id: rz.orderId,
       prefill: {
         name: applicantPayload.fullName,
@@ -291,7 +299,7 @@ const RegisterPage = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200">
                 <Sparkles className="w-3.5 h-3.5" /> Dropshipper Network
               </span>
             </div>
@@ -299,7 +307,7 @@ const RegisterPage = () => {
               {activeTab === "register" ? "Become a Verified Dropshipper" : "Application Status"}
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              {activeTab === "register" ? `Join as an authorized dropshipper partner. Annual fee: ${loadingSettings ? "\u2026" : amount != null ? `\u20B9${Number(amount).toLocaleString("en-IN")} / ${years} year` : "Unavailable"}` : "Check the real-time review, payment, and approval status of your application."}
+              {activeTab === "register" ? `Join as an authorized dropshipper partner. Fee: ${loadingSettings ? "\u2026" : amount != null ? `\u20B9${Number(amount).toLocaleString("en-IN")} / ${durationLabel}` : "Unavailable"}` : "Check the real-time review, payment, and approval status of your application."}
             </p>
           </div>
 
@@ -347,7 +355,7 @@ const RegisterPage = () => {
     className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4"
   >
               <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                <Search className="w-4 h-4 text-indigo-600" />
+                <Search className="w-4 h-4 text-brand-600" />
                 Track Application
               </h2>
               <div className="grid sm:grid-cols-2 gap-3">
@@ -385,7 +393,7 @@ const RegisterPage = () => {
                 <Button
     type="submit"
     disabled={statusLoading}
-    className="bg-indigo-600 hover:bg-indigo-700 text-white"
+    className="bg-brand-600 hover:bg-brand-700 text-white"
   >
                   {statusLoading ? <>
                       <RefreshCw className="w-4 h-4 animate-spin mr-2" />
@@ -455,10 +463,10 @@ const RegisterPage = () => {
                   </div>
 
                   <div
-    className={`p-3.5 rounded-xl border ${statusResult.nextStep === "otp_and_password" ? "bg-indigo-50/80 border-indigo-200 text-indigo-900 shadow-xs" : "bg-slate-50 border-slate-200 text-slate-400"}`}
+    className={`p-3.5 rounded-xl border ${statusResult.nextStep === "otp_and_password" ? "bg-brand-50/80 border-brand-200 text-brand-900 shadow-xs" : "bg-slate-50 border-slate-200 text-slate-400"}`}
   >
                     <div className="flex items-center gap-2 font-semibold text-xs mb-1">
-                      <UserCheck className="w-4 h-4 text-indigo-600" />
+                      <UserCheck className="w-4 h-4 text-brand-600" />
                       3. Account Activation
                     </div>
                     <p className="text-[11px]">
@@ -470,7 +478,7 @@ const RegisterPage = () => {
                 {
     /* Next Step Action */
   }
-                {statusResult.nextStep === "otp_and_password" ? <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-50 to-indigo-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                {statusResult.nextStep === "otp_and_password" ? <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-50 to-brand-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-semibold text-emerald-800">
                         Ready to activate!
@@ -481,7 +489,7 @@ const RegisterPage = () => {
                     </div>
                     <Link
     to={`/dropshipper/activate?email=${encodeURIComponent(statusResult.request.email)}&phone=${encodeURIComponent(statusResult.request.phone)}`}
-    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shrink-0 shadow-soft"
+    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shrink-0 shadow-soft"
   >
                       Activate Account Now <ArrowRight className="w-4 h-4" />
                     </Link>
@@ -512,7 +520,7 @@ const RegisterPage = () => {
                   <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">
                     Application Request ID
                   </span>
-                  <p className="font-mono text-xs font-semibold text-indigo-600 break-all select-all">
+                  <p className="font-mono text-xs font-semibold text-brand-600 break-all select-all">
                     {done.requestId}
                   </p>
                 </div>
@@ -528,15 +536,15 @@ const RegisterPage = () => {
                 </button>
               </div> : null}
 
-            <div className="bg-indigo-50/70 p-4 rounded-xl border border-indigo-100 space-y-2">
-              <h4 className="text-xs font-bold text-indigo-900 uppercase tracking-wider">
+            <div className="bg-brand-50/70 p-4 rounded-xl border border-brand-100 space-y-2">
+              <h4 className="text-xs font-bold text-brand-900 uppercase tracking-wider">
                 What happens next?
               </h4>
               <ol className="text-xs text-slate-600 list-decimal pl-4 space-y-1">
                 <li>Our admin team reviews your submitted documents and details.</li>
                 <li>
                   Once approved, use{" "}
-                  <span className="font-semibold text-indigo-600">
+                  <span className="font-semibold text-brand-600">
                     Check Status → Activate Account
                   </span>{" "}
                   with the OTP emailed to you.
@@ -573,7 +581,7 @@ const RegisterPage = () => {
   }
             <section className="space-y-3">
               <div className="flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-indigo-600" />
+                <UserCheck className="w-4 h-4 text-brand-600" />
                 <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                   1. Applicant Details
                 </h2>
@@ -636,7 +644,7 @@ const RegisterPage = () => {
   }
             <section className="space-y-3 pt-3 border-t border-slate-100">
               <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-indigo-600" />
+                <Building2 className="w-4 h-4 text-brand-600" />
                 <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                   2. Business &amp; Operations
                 </h2>
@@ -709,7 +717,7 @@ const RegisterPage = () => {
     checked={form.haveShop}
     onChange={(e) => setField("haveShop", e.target.checked)}
     disabled={submitting || !registrationOpen}
-    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+    className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
   />
                     I operate a physical retail shop or showroom
                   </label>
@@ -722,7 +730,7 @@ const RegisterPage = () => {
   }
             <section className="space-y-3 pt-3 border-t border-slate-100">
               <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-indigo-600" />
+                <Building2 className="w-4 h-4 text-brand-600" />
                 <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                   3. Address Verification
                 </h2>
@@ -772,7 +780,7 @@ const RegisterPage = () => {
   }
             <section className="space-y-3 pt-3 border-t border-slate-100">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                <ShieldCheck className="w-4 h-4 text-brand-600" />
                 <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                   4. Verification Documents *
                 </h2>
@@ -786,7 +794,7 @@ const RegisterPage = () => {
                     ID Proof (Aadhaar / PAN) *
                   </label>
                   <label
-    className={`flex flex-col items-center justify-center gap-2 min-h-[120px] rounded-xl border-2 border-dashed px-3 py-4 cursor-pointer transition ${idProofFile ? "border-indigo-300 bg-indigo-50/50" : "border-slate-200 hover:border-indigo-300"} ${submitting || !registrationOpen ? "opacity-50 pointer-events-none" : ""}`}
+    className={`flex flex-col items-center justify-center gap-2 min-h-[120px] rounded-xl border-2 border-dashed px-3 py-4 cursor-pointer transition ${idProofFile ? "border-brand-300 bg-brand-50/50" : "border-slate-200 hover:border-brand-300"} ${submitting || !registrationOpen ? "opacity-50 pointer-events-none" : ""}`}
   >
                     <input
     type="file"
@@ -817,7 +825,7 @@ const RegisterPage = () => {
                     Business Address Proof (GST / Bill) *
                   </label>
                   <label
-    className={`flex flex-col items-center justify-center gap-2 min-h-[120px] rounded-xl border-2 border-dashed px-3 py-4 cursor-pointer transition ${businessProofFile ? "border-indigo-300 bg-indigo-50/50" : "border-slate-200 hover:border-indigo-300"} ${submitting || !registrationOpen ? "opacity-50 pointer-events-none" : ""}`}
+    className={`flex flex-col items-center justify-center gap-2 min-h-[120px] rounded-xl border-2 border-dashed px-3 py-4 cursor-pointer transition ${businessProofFile ? "border-brand-300 bg-brand-50/50" : "border-slate-200 hover:border-brand-300"} ${submitting || !registrationOpen ? "opacity-50 pointer-events-none" : ""}`}
   >
                     <input
     type="file"
@@ -855,7 +863,7 @@ const RegisterPage = () => {
                   <p className="text-xs text-slate-500">Annual Dropshipper Subscription</p>
                   <p className="text-base font-bold text-slate-900">
                     {amount != null ? `\u20B9${Number(amount).toLocaleString("en-IN")}` : "\u20B9800"}{" "}
-                    <span className="text-xs font-normal text-slate-400">/ {years} Year</span>
+                    <span className="text-xs font-normal text-slate-400">/ {durationLabel}</span>
                   </p>
                 </div>
                 <div className="text-right">
@@ -873,7 +881,7 @@ const RegisterPage = () => {
               <Button
     type="submit"
     disabled={submitting || !registrationOpen || loadingSettings}
-    className="w-full h-11 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-soft transition-all"
+    className="w-full h-11 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-soft transition-all"
   >
                 {submitting ? <>
                     <RefreshCw className="w-4 h-4 animate-spin mr-2" />
@@ -889,11 +897,11 @@ const RegisterPage = () => {
         <div className="text-center text-xs text-slate-500 space-y-1 pt-2">
           <p>
             Already approved by admin?{" "}
-            <Link to="/dropshipper/activate" className="text-indigo-600 font-semibold hover:underline">
+            <Link to="/dropshipper/activate" className="text-brand-600 font-semibold hover:underline">
               Activate with OTP
             </Link>
             {" \xB7 "}
-            <Link to="/dropshipper/login" className="text-indigo-600 font-semibold hover:underline">
+            <Link to="/dropshipper/login" className="text-brand-600 font-semibold hover:underline">
               Login
             </Link>
           </p>

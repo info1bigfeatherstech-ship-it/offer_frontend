@@ -1,5 +1,13 @@
 import React from "react";
-import { Clock, CheckCircle2, Truck, PackageCheck, XCircle, AlertTriangle } from "lucide-react";
+import {
+  Clock,
+  CheckCircle2,
+  Truck,
+  PackageCheck,
+  XCircle,
+  AlertTriangle,
+  Ban
+} from "lucide-react";
 const STATUS_CONFIGS = {
   pending: {
     label: "Pending Approval",
@@ -32,6 +40,14 @@ const STATUS_CONFIGS = {
     border: "border-teal-200/80",
     dot: "bg-teal-500",
     icon: PackageCheck
+  },
+  cancelled: {
+    label: "Cancelled",
+    bg: "bg-slate-100",
+    text: "text-slate-700",
+    border: "border-slate-300/80",
+    dot: "bg-slate-500",
+    icon: Ban
   },
   rejected: {
     label: "Rejected",

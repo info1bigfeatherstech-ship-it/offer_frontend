@@ -35,7 +35,7 @@ const formatDate = (iso) => {
   }
 };
 
-const UserCreditPoints = () => {
+const UserCreditPoints = ({ embedded = false } = {}) => {
   const [wallet, setWallet] = useState(null);
   const [ledger, setLedger] = useState({ entries: [], total: 0, page: 1, limit: 20, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -112,14 +112,20 @@ const UserCreditPoints = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
-          Credit Points (Store Credit)
-        </h2>
-        <p className="text-xs text-gray-500 mt-0.5">
-          Store credit from return settlements (1 Credit Point = ₹{rupeePerPoint}). Redeemable at checkout.
-        </p>
-      </div>
+      {!embedded ? (
+        <div>
+          <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
+            Credit Points (Store Credit)
+          </h2>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Store credit from return settlements (1 Credit Point = ₹{rupeePerPoint}). Redeemable at checkout.
+          </p>
+        </div>
+      ) : (
+        <h3 className="text-sm font-black uppercase tracking-wider text-gray-800">
+          Store credit activity
+        </h3>
+      )}
 
       {/* Balance Hero + Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

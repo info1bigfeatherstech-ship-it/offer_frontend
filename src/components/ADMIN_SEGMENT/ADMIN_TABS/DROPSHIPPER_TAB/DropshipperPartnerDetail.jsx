@@ -10,14 +10,20 @@ import {
   Clock,
   XCircle,
   IndianRupee,
+  MessageCircle,
+  AlertTriangle,
 } from "lucide-react";
-import { getDropshipperPartnerDetail } from "../../../../SERVICES/adminDropshipperApi";
+import {
+  getDropshipperPartnerDetail,
+  getDropshipperPartnerCustomers,
+} from "../../../../SERVICES/adminDropshipperApi";
 import { ListPager, StatusPill } from "./dropshipperUi";
 import {
   apiErrorMessage,
   formatDateTime,
   formatInr,
   labelize,
+  partnerDisplayName,
 } from "./dropshipperFormat";
 
 const ORDER_STATUS_TABS = [
@@ -57,6 +63,52 @@ function Field({ label, children }) {
   );
 }
 
+/** Admin-facing copy — never reuse partner "You have…" strings. */
+function adminWarningText(warning, partnerName) {
+  if (!warning || typeof warning !== "object") return "—";
+  const name = String(partnerName || "This partner").trim() || "This partner";
+
+  if (warning.type === "min_orders_short") {
+    const placed = Number(warning.ordersThisMonth);
+    const min = Number(warning.minOrdersPerMonth);
+    const shortBy = Number(warning.shortBy);
+    const placedLabel = Number.isFinite(placed) ? placed : "—";
+    const minLabel = Number.isFinite(min) ? min : "—";
+    const shortLabel = Number.isFinite(shortBy)
+      ? shortBy
+      : Number.isFinite(placed) && Number.isFinite(min)
+        ? Math.max(0, min - placed)
+        : null;
+    return shortLabel != null
+      ? `${name} has placed ${placedLabel} of ${minLabel} required orders this month (short by ${shortLabel}).`
+      : `${name} is below the monthly minimum order threshold.`;
+  }
+
+  if (warning.type === "subscription_expiring") {
+    const days = Number(warning.daysLeft);
+    const when = warning.expiresAt ? formatDateTime(warning.expiresAt) : null;
+    if (Number.isFinite(days) && days === 0) {
+      return `${name}'s subscription expires today${when ? ` (${when})` : ""}.`;
+    }
+    if (Number.isFinite(days) && days > 0) {
+      return `${name}'s subscription expires in ${days} day${days === 1 ? "" : "s"}${
+        when ? ` (${when})` : ""
+      }.`;
+    }
+    return when
+      ? `${name}'s subscription is nearing expiry (${when}).`
+      : `${name}'s subscription is nearing expiry.`;
+  }
+
+  // Unknown type: strip partner-facing "You " if present, else show safely
+  const raw = String(warning.message || "").trim();
+  if (!raw) return "—";
+  if (/^you\b/i.test(raw)) {
+    return raw.replace(/^you\b/i, name);
+  }
+  return raw;
+}
+
 /**
  * Full-screen style panel for one dropshipper: profile, analytics, order history.
  * Read-only — does not mutate partner/orders.
@@ -73,6 +125,10 @@ export default function DropshipperPartnerDetail({ dropshipperId, onClose }) {
   const [to, setTo] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [customers, setCustomers] = useState([]);
+  const [customersLoading, setCustomersLoading] = useState(false);
+  const [customerSearchInput, setCustomerSearchInput] = useState("");
+  const [customerSearch, setCustomerSearch] = useState("");
 
   const load = useCallback(async () => {
     if (!dropshipperId) return;
@@ -101,9 +157,31 @@ export default function DropshipperPartnerDetail({ dropshipperId, onClose }) {
     }
   }, [dropshipperId, from, orderStatus, page, search, to]);
 
+  const loadCustomers = useCallback(async () => {
+    if (!dropshipperId) return;
+    setCustomersLoading(true);
+    try {
+      const res = await getDropshipperPartnerCustomers(dropshipperId, {
+        page: 1,
+        limit: 50,
+        q: customerSearch || undefined,
+      });
+      setCustomers(Array.isArray(res?.customers) ? res.customers : []);
+    } catch (err) {
+      setCustomers([]);
+      toast.error(apiErrorMessage(err, "Could not load partner customers"));
+    } finally {
+      setCustomersLoading(false);
+    }
+  }, [customerSearch, dropshipperId]);
+
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    loadCustomers();
+  }, [loadCustomers]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -113,11 +191,7 @@ export default function DropshipperPartnerDetail({ dropshipperId, onClose }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const title =
-    partner?.displayName ||
-    partner?.businessName ||
-    partner?.fullName ||
-    "Dropshipper";
+  const title = partnerDisplayName(partner, "Dropshipper");
 
   return (
     <div
@@ -224,6 +298,49 @@ export default function DropshipperPartnerDetail({ dropshipperId, onClose }) {
                 />
               </div>
 
+              {Array.isArray(partner.subscriptionWarnings) &&
+              partner.subscriptionWarnings.length > 0 ? (
+                <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700" />
+                      <div>
+                        <p className="text-sm font-semibold text-amber-950">
+                          Partner alerts
+                        </p>
+                        <ul className="mt-1 space-y-1 text-sm text-amber-900">
+                          {partner.subscriptionWarnings.map((w) => (
+                            <li key={`${w.type}-${w.monthKey || w.expiresAt || w.message}`}>
+                              {adminWarningText(
+                                w,
+                                partnerDisplayName(partner, "This partner")
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                    {partner.whatsappWarnUrl ? (
+                      <a
+                        href={partner.whatsappWarnUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                      >
+                        <MessageCircle size={14} />
+                        Warn on WhatsApp
+                      </a>
+                    ) : null}
+                  </div>
+                  {!partner.whatsappWarnUrl ? (
+                    <p className="text-xs text-amber-800">
+                      Add a WhatsApp number on the partner profile to enable the prefilled warning
+                      link.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
                 <Field label="Business">{partner.businessName}</Field>
                 <Field label="Full name">{partner.fullName}</Field>
@@ -239,6 +356,143 @@ export default function DropshipperPartnerDetail({ dropshipperId, onClose }) {
                 <Field label="Account created">{formatDateTime(partner.createdAt)}</Field>
                 <Field label="Business address">{partner.businessAddress}</Field>
                 <Field label="Delivery address">{partner.deliveryAddress}</Field>
+              </div>
+
+              <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">Subscription payment history</p>
+                  <p className="text-xs text-gray-500">
+                    Joining fee + renewals (newest first). Separate from order sales.
+                  </p>
+                </div>
+                {Array.isArray(partner.paymentHistory) && partner.paymentHistory.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-left text-sm">
+                      <thead className="text-[11px] uppercase tracking-wide text-gray-400">
+                        <tr>
+                          <th className="pb-2 pr-3 font-semibold">Type</th>
+                          <th className="pb-2 pr-3 font-semibold">Paid at</th>
+                          <th className="pb-2 pr-3 font-semibold">Amount</th>
+                          <th className="pb-2 pr-3 font-semibold">Duration</th>
+                          <th className="pb-2 pr-3 font-semibold">Previous expiry</th>
+                          <th className="pb-2 pr-3 font-semibold">Valid until</th>
+                          <th className="pb-2 font-semibold">Payment ID</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {partner.paymentHistory.map((r, idx) => (
+                          <tr key={`${r.type || "pay"}-${r.razorpayPaymentId || r.paidAt || idx}`}>
+                            <td className="py-2 pr-3">
+                              <span
+                                className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  r.type === "joining"
+                                    ? "bg-amber-50 text-amber-800"
+                                    : "bg-sky-50 text-sky-800"
+                                }`}
+                              >
+                                {r.label || (r.type === "joining" ? "Joining" : "Renewal")}
+                              </span>
+                            </td>
+                            <td className="py-2 pr-3 text-gray-700">
+                              {formatDateTime(r.paidAt)}
+                            </td>
+                            <td className="py-2 pr-3 font-medium text-gray-900">
+                              {formatInr(r.amountInr)}
+                            </td>
+                            <td className="py-2 pr-3 text-gray-600">
+                              {r.durationMonths != null
+                                ? `${r.durationMonths} mo`
+                                : "—"}
+                            </td>
+                            <td className="py-2 pr-3 text-gray-700">
+                              {formatDateTime(r.previousExpiresAt)}
+                            </td>
+                            <td className="py-2 pr-3 font-medium text-gray-900">
+                              {formatDateTime(r.nextExpiresAt)}
+                            </td>
+                            <td className="py-2 font-mono text-[11px] text-gray-500">
+                              {r.razorpayPaymentId || "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-500">
+                    No subscription payments found for this partner yet.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">Partner customers</p>
+                    <p className="text-xs text-gray-500">
+                      Only this dropshipper&apos;s end customers (isolated).
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={customerSearchInput}
+                      onChange={(e) => setCustomerSearchInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          setCustomerSearch(customerSearchInput.trim());
+                        }
+                      }}
+                      placeholder="Search customers…"
+                      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCustomerSearch(customerSearchInput.trim())}
+                      className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    >
+                      Search
+                    </button>
+                  </div>
+                </div>
+                {customersLoading ? (
+                  <p className="flex items-center gap-2 text-sm text-gray-500">
+                    <Loader2 size={14} className="animate-spin" />
+                    Loading customers…
+                  </p>
+                ) : customers.length === 0 ? (
+                  <p className="text-sm text-gray-500">No customers saved for this partner yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full text-left text-sm">
+                      <thead className="text-[11px] uppercase tracking-wide text-gray-400">
+                        <tr>
+                          <th className="pb-2 pr-3 font-semibold">Name</th>
+                          <th className="pb-2 pr-3 font-semibold">Phone</th>
+                          <th className="pb-2 pr-3 font-semibold">City</th>
+                          <th className="pb-2 pr-3 font-semibold">Orders</th>
+                          <th className="pb-2 font-semibold">Sales</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {customers.map((c) => (
+                          <tr key={c.id}>
+                            <td className="py-2 pr-3 text-gray-800">
+                              <p className="font-medium">{c.fullName || "—"}</p>
+                              <p className="text-xs text-gray-400">{c.email || ""}</p>
+                            </td>
+                            <td className="py-2 pr-3 text-gray-700">{c.phone || "—"}</td>
+                            <td className="py-2 pr-3 text-gray-700">
+                              {[c.city, c.postalCode].filter(Boolean).join(" · ") || "—"}
+                            </td>
+                            <td className="py-2 pr-3 text-gray-800">{c.orderCount ?? 0}</td>
+                            <td className="py-2 text-gray-800">{formatInr(c.totalSalesInr)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
 
               {/* Filters */}

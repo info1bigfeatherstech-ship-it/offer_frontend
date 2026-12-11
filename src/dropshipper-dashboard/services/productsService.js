@@ -22,10 +22,97 @@ function imageList(...sources) {
   }
   return Array.from(new Set(out));
 }
+/** Normalize one dropship-listed variant (API card/detail shape). */
+function normalizeDropshipVariant(v) {
+  if (!v || typeof v !== "object") return null;
+  const productCode = String(v.productCode || "").trim() || null;
+  const sku = String(v.sku || productCode || "").trim() || null;
+  // Skip raw Mongo variants that were never serialized for dropship
+  const hasDropshipPrice =
+    v.dropshipPrice != null ||
+    v.price?.dropshipBase != null ||
+    productCode;
+  if (!hasDropshipPrice && !sku) return null;
+
+  const dropshipPrice = asNumber(
+    v.dropshipPrice ?? v.price?.dropshipBase ?? 0,
+    0
+  );
+  // Unlisted / zero-price variants stay out of the dropship picker
+  if (!(dropshipPrice > 0) && v.dropshipListed === false) return null;
+
+  const images = imageList(v.images, v.imageDetails, v.thumbnail);
+  const trackInventory = v.trackInventory !== false;
+  const stock =
+    v.quantity != null
+      ? asNumber(v.quantity, 0)
+      : v.stock != null
+        ? asNumber(v.stock, 0)
+        : trackInventory
+          ? asNumber(v.inventory?.quantity, 0)
+          : null;
+  let stockStatus = v.stockStatus || null;
+  if (!stockStatus && trackInventory && stock != null) {
+    if (stock > 5) stockStatus = "in_stock";
+    else if (stock > 0) stockStatus = "low_stock";
+    else stockStatus = "out_of_stock";
+  } else if (!stockStatus && !trackInventory) {
+    stockStatus = "in_stock";
+  }
+
+  const shipping = v.shipping || {};
+  const weightKg = shipping.weightKg ?? shipping.weight;
+  const lengthCm = shipping.lengthCm ?? shipping.dimensions?.length;
+  const widthCm = shipping.widthCm ?? shipping.dimensions?.width;
+  const heightCm = shipping.heightCm ?? shipping.dimensions?.height;
+
+  return {
+    id: String(v.id || v._id || productCode || sku || ""),
+    productCode,
+    sku,
+    title: String(v.title || "").trim() || null,
+    description: String(v.description || "").trim() || null,
+    dropshipPrice,
+    suggestedRetailPrice: asNumber(v.suggestedRetailPrice, 0),
+    attributes: Array.isArray(v.attributes)
+      ? v.attributes
+          .filter((a) => a && (a.key || a.name) && a.value != null)
+          .map((a) => ({
+            key: String(a.key || a.name).trim(),
+            value: String(a.value).trim()
+          }))
+      : [],
+    images,
+    thumbnail: v.thumbnail || images[0] || null,
+    stock: stock == null ? 0 : stock,
+    stockStatus: stockStatus || "out_of_stock",
+    specs: {
+      weight:
+        weightKg != null && weightKg !== ""
+          ? `${weightKg} kg`
+          : null,
+      dimensions:
+        lengthCm != null && widthCm != null && heightCm != null
+          ? `${lengthCm} x ${widthCm} x ${heightCm} cm`
+          : null,
+      weightKg: weightKg != null ? asNumber(weightKg, null) : null,
+      lengthCm: lengthCm != null ? asNumber(lengthCm, null) : null,
+      widthCm: widthCm != null ? asNumber(widthCm, null) : null,
+      heightCm: heightCm != null ? asNumber(heightCm, null) : null
+    }
+  };
+}
+
 function normalizeProduct(raw) {
   if (!raw) return {};
-  const variants = Array.isArray(raw.variants) ? raw.variants : [];
-  const primaryVariant = variants[0] || {};
+  const rawVariants = Array.isArray(raw.variants) ? raw.variants : [];
+  // Prefer already-serialized dropship variants (have dropshipPrice / productCode from catalog API)
+  let dropshipVariants = rawVariants
+    .map(normalizeDropshipVariant)
+    .filter(Boolean)
+    .filter((v) => Number(v.dropshipPrice) > 0);
+
+  const primaryVariant = dropshipVariants[0] || rawVariants[0] || {};
   let categoryName = "";
   let categoryId = "";
   if (typeof raw.category === "object" && raw.category !== null) {
@@ -76,15 +163,36 @@ function normalizeProduct(raw) {
     stockStatus = "in_stock";
   }
 
+  // IMPORTANT: do not merge images from every variant — that mixes unrelated SKUs in the gallery.
   const images = imageList(
-    raw.images,
-    raw.thumbnail,
     primaryVariant.images,
     primaryVariant.imageDetails,
     primaryVariant.thumbnail,
-    ...(variants || []).flatMap((v) => [v?.images, v?.thumbnail, v?.imageDetails])
+    raw.images,
+    raw.thumbnail
   );
-  const thumbnail = raw.thumbnail || primaryVariant.thumbnail || images[0] || null;
+  const thumbnail =
+    primaryVariant.thumbnail || raw.thumbnail || images[0] || null;
+
+  if (dropshipVariants.length === 0 && (productCode || sku) && dropshipPrice > 0) {
+    dropshipVariants = [
+      {
+        id: String(raw.id || productCode || sku),
+        productCode: productCode || null,
+        sku: sku || null,
+        title: String(raw.title || raw.name || "").trim() || null,
+        description: String(raw.description || "").trim() || null,
+        dropshipPrice,
+        suggestedRetailPrice: msrp,
+        attributes: [],
+        images,
+        thumbnail,
+        stock: stock == null ? 0 : stock,
+        stockStatus: stockStatus || "out_of_stock",
+        specs: {}
+      }
+    ];
+  }
 
   const shippingInfo =
     primaryVariant.shipping ||
@@ -152,6 +260,8 @@ function normalizeProduct(raw) {
     category: categoryName || null,
     categoryId: categoryId || null,
     dropshipPrice,
+    dropshipPriceMin: asNumber(raw.dropshipPriceMin, dropshipPrice),
+    dropshipPriceMax: asNumber(raw.dropshipPriceMax, dropshipPrice),
     suggestedRetailPrice: msrp,
     costEstimate: asNumber(raw.costEstimate, dropshipPrice),
     stock: stock == null ? 0 : stock,
@@ -167,6 +277,9 @@ function normalizeProduct(raw) {
         value: String(a.value).trim()
       })),
     specs,
+    /** All dropship-listed variants for this product (picker on detail page). */
+    variants: dropshipVariants,
+    variantCount: dropshipVariants.length || asNumber(raw.variantCount, 1) || 1,
     hsnCode: raw.hsnCode || primaryVariant.hsnCode || null,
     gstRate: raw.gstRate != null ? raw.gstRate : primaryVariant.gstRate ?? null,
     isFragile:
@@ -231,10 +344,11 @@ const productsService = {
       items = mockProducts.map(normalizeProduct);
     }
     if (categoryParam && categoryParam !== "all" && !isObjectId) {
-      const lowerCat = categoryParam.toLowerCase();
-      items = items.filter(
-        (p) => p.category.toLowerCase() === lowerCat || p.categoryId === categoryParam
-      );
+      const lowerCat = String(categoryParam).toLowerCase();
+      items = items.filter((p) => {
+        const name = String(p?.category || "").toLowerCase();
+        return name === lowerCat || String(p?.categoryId || "") === String(categoryParam);
+      });
     }
     if (params?.stockStatus && params.stockStatus !== "all") {
       items = items.filter((p) => p.stockStatus === params.stockStatus);
@@ -271,6 +385,103 @@ const productsService = {
     }
     return items;
   },
+
+  /**
+   * Fetch every catalog page for bulk export (PDF/ZIP).
+   * Respects search/stock/sort; category name filtering is client-side like getProducts.
+   * Caps pages to avoid runaway loops if API misreports pagination.
+   */
+  async getAllCatalogProducts(params = {}, { onPage, signal, maxPages = 40 } = {}) {
+    const pageSize = Math.min(100, Math.max(1, Number(params.limit) || 100));
+    const all = [];
+    const seen = new Set();
+    let page = 1;
+    let totalPages = 1;
+
+    while (page <= totalPages && page <= maxPages) {
+      if (signal?.aborted) {
+        const err = new Error("Export cancelled");
+        err.code = "EXPORT_CANCELLED";
+        throw err;
+      }
+
+      const query = new URLSearchParams();
+      query.set("page", String(page));
+      query.set("limit", String(pageSize));
+      const searchQuery = (params?.q || params?.search)?.trim();
+      if (searchQuery) query.set("q", searchQuery);
+      const categoryParam = params?.categoryId || params?.category;
+      const isObjectId =
+        typeof categoryParam === "string" && /^[0-9a-fA-F]{24}$/.test(categoryParam);
+      if (isObjectId) query.set("categoryId", categoryParam);
+      if (params?.inStockOnly || params?.stockStatus === "in_stock") {
+        query.set("inStockOnly", "true");
+      }
+      if (params?.sort) query.set("sort", params.sort);
+
+      let rawList = [];
+      let pagination = null;
+      let apiOk = false;
+      try {
+        const response = await apiFetch(
+          `/api/dropshipper/catalog/products?${query.toString()}`
+        );
+        if (response.ok) {
+          apiOk = true;
+          const data = await response.json();
+          rawList = Array.isArray(data)
+            ? data
+            : data.products || data.data || [];
+          pagination = data.pagination || null;
+        }
+      } catch (err) {
+        console.warn("getAllCatalogProducts page failed", page, err);
+      }
+
+      let items = (rawList || []).map(normalizeProduct);
+      if (items.length === 0 && !apiOk && page === 1) {
+        items = mockProducts.map(normalizeProduct);
+      }
+
+      if (categoryParam && categoryParam !== "all" && !isObjectId) {
+        const lowerCat = String(categoryParam).toLowerCase();
+        items = items.filter((p) => {
+          const name =
+            typeof p?.category === "object" && p.category !== null
+              ? String(p.category?.name || "").toLowerCase()
+              : String(p?.category || "").toLowerCase();
+          return name === lowerCat || String(p?.categoryId || "") === String(categoryParam);
+        });
+      }
+      if (params?.stockStatus && params.stockStatus !== "all") {
+        items = items.filter((p) => p.stockStatus === params.stockStatus);
+      }
+
+      for (const item of items) {
+        const key = String(item.id || item.slug || item.sku || "");
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        all.push(item);
+      }
+
+      if (pagination?.totalPages) {
+        totalPages = Math.max(1, Number(pagination.totalPages) || 1);
+      } else if (items.length < pageSize) {
+        totalPages = page;
+      } else {
+        totalPages = page + 1;
+      }
+
+      onPage?.({ page, totalPages, loaded: all.length });
+      page += 1;
+
+      // Safety: empty page means stop even if totalPages is wrong
+      if (!items.length) break;
+    }
+
+    return all;
+  },
+
   /**
    * GET /catalog/products/:slug
    */
@@ -395,6 +606,8 @@ const productsService = {
   /**
    * Merge live download-pack / slug detail onto a list card product before export/share.
    * API-only — never invents catalogue copy or placeholder images.
+   * Hydrates EACH dropship variant's gallery from its own download-pack so multi-variant
+   * catalogue PDFs don't end up with empty "No image" sheets.
    */
   async enrichProductForExport(product) {
     if (!product || typeof product !== "object") return product;
@@ -406,9 +619,19 @@ const productsService = {
           .filter(Boolean)
       )
     );
+    const packCache = new Map();
+    const packFor = async (code) => {
+      const key = String(code || "").trim();
+      if (!key) return null;
+      if (packCache.has(key)) return packCache.get(key);
+      const p = await this.getDownloadPack(key);
+      packCache.set(key, p);
+      return p;
+    };
+
     let pack = null;
     for (const code of codeCandidates) {
-      pack = await this.getDownloadPack(code);
+      pack = await packFor(code);
       if (pack) break;
     }
     let detail = null;
@@ -416,8 +639,57 @@ const productsService = {
       detail = await this.getProductBySlug(product.slug);
     }
 
+    const mergedVariants =
+      Array.isArray(detail?.variants) && detail.variants.length > 0
+        ? detail.variants
+        : Array.isArray(product.variants)
+          ? product.variants
+          : [];
+
+    const listedVariants = mergedVariants.filter(
+      (v) => Number(v?.dropshipPrice) > 0
+    );
+    // Per-variant galleries ONLY — never merge sibling / primary pack / parent images
+    // onto another SKU (that caused jewelry PDFs to show sealant photos, etc.).
+    const hydratedVariants = await Promise.all(
+      mergedVariants.map(async (v) => {
+        if (!v || typeof v !== "object") return v;
+        if (!(Number(v.dropshipPrice) > 0)) return v;
+        const vCode = String(v.productCode || v.sku || "").trim();
+        const vPack = vCode ? await packFor(vCode) : null;
+        const images = imageList(
+          vPack?.images,
+          v.images,
+          v.imageDetails,
+          v.thumbnail
+        );
+        return {
+          ...v,
+          images,
+          thumbnail: v.thumbnail || images[0] || null,
+          description:
+            v.description ||
+            vPack?.description ||
+            product.description ||
+            "",
+          dropshipPrice: v.dropshipPrice || vPack?.dropshipPrice || 0,
+          suggestedRetailPrice:
+            v.suggestedRetailPrice || vPack?.suggestedRetailPrice || 0,
+          attributes:
+            Array.isArray(v.attributes) && v.attributes.length > 0
+              ? v.attributes
+              : vPack?.attributes || []
+        };
+      })
+    );
+
+    const variantsWithImages = hydratedVariants;
+    // Parent gallery = primary pack / primary variant only (not a merge of every SKU)
+    const primaryHydrated =
+      variantsWithImages.find((v) => Number(v?.dropshipPrice) > 0) || null;
     const images = imageList(
       pack?.images,
+      primaryHydrated?.images,
       detail?.images,
       product.images,
       product.thumbnail
@@ -472,7 +744,17 @@ const productsService = {
         pack?.description || detail?.description || product.description || "",
       images,
       thumbnail: images[0] || product.thumbnail || null,
-      productCode: pack?.productCode || product.productCode || code || null,
+      productCode:
+        pack?.productCode ||
+        product.productCode ||
+        codeCandidates[0] ||
+        null,
+      variants: variantsWithImages,
+      variantCount:
+        listedVariants.length ||
+        variantsWithImages.length ||
+        product.variantCount ||
+        1,
       dropshipPrice: pack?.dropshipPrice || detail?.dropshipPrice || product.dropshipPrice,
       suggestedRetailPrice:
         pack?.suggestedRetailPrice ||

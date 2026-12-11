@@ -51,7 +51,7 @@ const LoginPage = () => {
   return <AuthPageShell className="flex items-center">
       <div className="max-w-md mx-auto w-full space-y-6 bg-white p-8 rounded-2xl shadow-xl border border-slate-100">
         <div className="text-center">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-500/30 mb-3">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-600 text-white shadow-lg shadow-brand-500/30 mb-3">
             <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
     strokeLinecap="round"
@@ -61,11 +61,11 @@ const LoginPage = () => {
   />
             </svg>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h2 className="text-2xl font-bold tracking-tight text-primary">
             Dropshipper Login
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Use email/phone + password created after admin approval &amp; OTP activation
+            Use email/phone + password after admin approval &amp; OTP activation
           </p>
         </div>
 
@@ -107,7 +107,7 @@ const LoginPage = () => {
           <Button
     type="submit"
     disabled={loading}
-    className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg shadow-sm"
+    className="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg shadow-sm"
   >
             {loading ? "Signing in\u2026" : "Sign in"}
           </Button>
@@ -116,13 +116,13 @@ const LoginPage = () => {
         <div className="pt-2 border-t border-slate-100 text-center space-y-2 text-sm">
           <p className="text-slate-600">
             Admin approved you?{" "}
-            <Link to="/dropshipper/activate" className="text-indigo-600 font-medium hover:underline">
+            <Link to="/dropshipper/activate" className="text-brand-600 font-medium hover:underline">
               Activate with OTP
             </Link>
           </p>
           <p className="text-slate-600">
             New partner?{" "}
-            <Link to="/dropshipper/register" className="text-indigo-600 font-medium hover:underline">
+            <Link to="/dropshipper/register" className="text-brand-600 font-medium hover:underline">
               Register &amp; pay
             </Link>
             {" \xB7 "}

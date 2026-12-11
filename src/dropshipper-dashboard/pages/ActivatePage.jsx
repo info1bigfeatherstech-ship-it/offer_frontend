@@ -90,7 +90,7 @@ const ActivatePage = () => {
         confirmPassword
       });
       setSuccess(
-        data?.message || "Account activated. Your 1-year subscription has started. Please login."
+        data?.message || "Account activated. Your subscription has started. Please login."
       );
       setTimeout(() => {
         navigate("/dropshipper/login", {
@@ -146,7 +146,7 @@ const ActivatePage = () => {
             <Button
     type="submit"
     disabled={loading}
-    className="w-full bg-indigo-600 hover:bg-indigo-700 text-white"
+    className="w-full bg-brand-600 hover:bg-brand-700 text-white"
   >
               {loading ? "Sending\u2026" : "Continue"}
             </Button>
@@ -163,7 +163,7 @@ const ActivatePage = () => {
       setSuccess("Enter the OTP you already received, then create a password.");
       setStep("otp");
     }}
-    className="w-full text-sm text-indigo-600 hover:underline"
+    className="w-full text-sm text-brand-600 hover:underline"
   >
               I already have an OTP
             </button>
@@ -221,7 +221,7 @@ const ActivatePage = () => {
             <Button
     type="submit"
     disabled={loading}
-    className="w-full bg-indigo-600 hover:bg-indigo-700 text-white"
+    className="w-full bg-brand-600 hover:bg-brand-700 text-white"
   >
               {loading ? "Activating\u2026" : "Verify OTP & create login"}
             </Button>
@@ -230,7 +230,7 @@ const ActivatePage = () => {
     type="button"
     disabled={loading}
     onClick={() => sendOtp({ advanceOnlyOnSuccess: true })}
-    className="text-indigo-600 hover:underline"
+    className="text-brand-600 hover:underline"
   >
                 Resend OTP
               </button>
@@ -252,11 +252,11 @@ const ActivatePage = () => {
         <div className="text-center text-sm text-slate-500 space-y-1">
           <p>Paid registration → admin approve → activate here → then login.</p>
           <p>
-            <Link to="/dropshipper/login" className="text-indigo-600 hover:underline">
+            <Link to="/dropshipper/login" className="text-brand-600 hover:underline">
               Already activated? Login
             </Link>
             {" \xB7 "}
-            <Link to="/dropshipper/register" className="text-indigo-600 hover:underline">
+            <Link to="/dropshipper/register" className="text-brand-600 hover:underline">
               Register
             </Link>
           </p>

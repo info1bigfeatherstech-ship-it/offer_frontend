@@ -6,21 +6,33 @@ const formatCurrency = (amount) => {
     maximumFractionDigits: 2
   }).format(amount);
 };
+/** Avoid `new Date(null)` → Jan 1 1970 (Unix epoch). */
+function toValidDate(value) {
+  if (value == null || value === "") return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  // Guard accidental epoch from null/0-ish inputs
+  if (date.getTime() === 0) return null;
+  return date;
+}
+
 const formatDate = (dateString) => {
+  const date = toValidDate(dateString);
+  if (!date) return "—";
   try {
-    const date = new Date(dateString);
     return new Intl.DateTimeFormat("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric"
     }).format(date);
   } catch {
-    return dateString;
+    return "—";
   }
 };
 const formatDateTime = (dateString) => {
+  const date = toValidDate(dateString);
+  if (!date) return "—";
   try {
-    const date = new Date(dateString);
     return new Intl.DateTimeFormat("en-US", {
       month: "short",
       day: "numeric",
@@ -29,7 +41,7 @@ const formatDateTime = (dateString) => {
       minute: "2-digit"
     }).format(date);
   } catch {
-    return dateString;
+    return "—";
   }
 };
 const calculateMargin = (dropshipPrice, retailPrice) => {

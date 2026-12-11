@@ -195,8 +195,20 @@ const ProductImageDownloadModal = ({
     });
     try {
       const enriched = await productsService.enrichProductForExport(product);
+      const primaryKey = String(
+        enriched.variants?.[0]?.id ||
+          enriched.variants?.[0]?.productCode ||
+          enriched.variants?.[0]?.sku ||
+          enriched.productCode ||
+          enriched.sku ||
+          ""
+      );
       const ok = await shareProductToWhatsApp(enriched, {
-        images: selectedImages.length ? selectedImages : collectProductImages(enriched),
+        mode: "selected",
+        selectedVariantKey: primaryKey,
+        images: selectedImages.length
+          ? selectedImages
+          : collectProductImages(enriched),
         onToast: (toast) => addToast(toast)
       });
       if (ok) {

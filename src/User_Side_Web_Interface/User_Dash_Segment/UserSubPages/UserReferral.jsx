@@ -38,7 +38,7 @@ const pickReferralCode = (payload) => {
   return null;
 };
 
-const UserReferral = () => {
+const UserReferral = ({ embedded = false } = {}) => {
   const [dashboard, setDashboard] = useState(null);
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -159,15 +159,20 @@ const UserReferral = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
-          Refer &amp; Earn
-        </h2>
-        <p className="text-xs text-gray-500 mt-0.5">
-          Share your code with friends — they save on their order and you earn loyalty points.
-        </p>
-      </div>
+      {!embedded ? (
+        <div>
+          <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
+            Refer &amp; Earn
+          </h2>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Share your code with friends — they save on their order and you earn loyalty points.
+          </p>
+        </div>
+      ) : (
+        <h3 className="text-sm font-black uppercase tracking-wider text-gray-800">
+          Refer &amp; earn
+        </h3>
+      )}
 
       {/* Code Card */}
       <div className="bg-black text-white rounded-3xl p-6 sm:p-8 shadow-lg relative overflow-hidden">

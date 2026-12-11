@@ -40,7 +40,7 @@ const formatDate = (iso) => {
   }
 };
 
-const UserLoyaltyPoints = () => {
+const UserLoyaltyPoints = ({ embedded = false } = {}) => {
   const [wallet, setWallet] = useState(null);
   const [ledger, setLedger] = useState({ items: [], total: 0, page: 1, limit: 20 });
   const [loading, setLoading] = useState(true);
@@ -128,25 +128,41 @@ const UserLoyaltyPoints = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
-            Loyalty Points Wallet
-          </h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Earn points on every order &amp; referral, redeem directly at checkout.
-          </p>
+      {/* Header — hidden when shown inside unified Wallet */}
+      {!embedded ? (
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
+              Loyalty Points Wallet
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Earn points on every order &amp; referral, redeem directly at checkout.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setLedgerLoading(true); loadData(page); }}
+            className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-black hover:border-gray-300 transition-colors cursor-pointer"
+            title="Refresh wallet"
+          >
+            <RefreshCw size={16} className={ledgerLoading ? "animate-spin" : ""} />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => { setLedgerLoading(true); loadData(page); }}
-          className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-black hover:border-gray-300 transition-colors cursor-pointer"
-          title="Refresh wallet"
-        >
-          <RefreshCw size={16} className={ledgerLoading ? "animate-spin" : ""} />
-        </button>
-      </div>
+      ) : (
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-black uppercase tracking-wider text-gray-800">
+            Loyalty activity
+          </h3>
+          <button
+            type="button"
+            onClick={() => { setLedgerLoading(true); loadData(page); }}
+            className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:text-black hover:border-gray-300 transition-colors cursor-pointer"
+            title="Refresh"
+          >
+            <RefreshCw size={16} className={ledgerLoading ? "animate-spin" : ""} />
+          </button>
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

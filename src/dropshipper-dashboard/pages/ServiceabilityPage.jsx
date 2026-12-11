@@ -18,13 +18,13 @@ const ServiceabilityPage = () => {
             <span>Back to All Orders</span>
           </button>
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
               <Truck className="w-4 h-4" />
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-xl sm:text-[1.35rem] font-semibold tracking-tight text-slate-900">
               Serviceability & Rates
             </h2>
-            <Badge variant="secondary" className="font-semibold text-indigo-700 bg-indigo-50 border-indigo-200">
+            <Badge variant="secondary" className="font-semibold text-brand-700 bg-brand-50 border-brand-200">
               Live Carrier Network
             </Badge>
           </div>

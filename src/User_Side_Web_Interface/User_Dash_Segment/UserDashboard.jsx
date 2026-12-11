@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     User, Package, Heart, MapPin, LogOut,
     ChevronRight, LifeBuoy, ShoppingCart, ChevronDown,
-    Coins, Gift, Award, Wallet
+    Award, Wallet
 } from 'lucide-react';
 
 // Sub-page imports
@@ -14,53 +14,82 @@ import UserWishlist from './UserSubPages/UserWishlist';
 import UserAddress from './UserSubPages/UserAddress';
 import UserTicket from './UserSubPages/UserTicket';
 import UserCart from './UserSubPages/UserCart';
-import UserLoyaltyPoints from './UserSubPages/UserLoyaltyPoints';
-import UserReferral from './UserSubPages/UserReferral';
 import UserLoyaltyBadges from './UserSubPages/UserLoyaltyBadges';
-import UserCreditPoints from './UserSubPages/UserCreditPoints';
+import UserWallet from './UserSubPages/UserWallet';
 
 import { logoutUser } from '../../components/REDUX_FEATURES/REDUX_SLICES/authSlice';
 
+/** Old money tabs → unified Wallet (keep URLs working, no broken bookmarks). */
+const WALLET_URL_ALIASES = {
+    wallet: 'overview',
+    points: 'loyalty',
+    loyaltypoints: 'loyalty',
+    creditpoints: 'credit',
+    referral: 'refer',
+};
+
+const resolveDashboardTab = (urlTab) => {
+    if (!urlTab) return { tabId: null, walletSection: 'overview' };
+    if (Object.prototype.hasOwnProperty.call(WALLET_URL_ALIASES, urlTab)) {
+        return { tabId: 'wallet', walletSection: WALLET_URL_ALIASES[urlTab] };
+    }
+    return { tabId: urlTab, walletSection: 'overview' };
+};
+
 const UserDashboard = () => {
     const { activeTab: urlTab } = useParams();
-    //  console.log('🟢 UserDashboard - URL param:', urlTab);
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { user } = useSelector((state) => state.auth);
-    //  console.log('🟢 UserDashboard - user:', user);
-    
-    // Support /account/points alias alongside /account/loyaltypoints
-    const normalizedUrlTab = urlTab === 'points' ? 'loyaltypoints' : urlTab;
-    // Initialize state from URL, but allow it to be null
-    const [openTab, setOpenTab] = useState(normalizedUrlTab || null);
-    //   console.log('🟢 UserDashboard - openTab state:', openTab);
-    const activeTabRef = useRef(null);
-//     useEffect(() => {
-//   setOpenTab(urlTab || null);
-// }, [urlTab]);
 
-    const menuItems = [
-        { id: 'userprofile',   label: 'Personal Info',     icon: <User size={20} />,         component: <UserProfile /> },
-        { id: 'userorders',    label: 'My Orders',         icon: <Package size={20} />,      component: <UserOrders /> },
-        { id: 'loyaltypoints', label: 'Loyalty Points',    icon: <Coins size={20} />,        component: <UserLoyaltyPoints /> },
-        { id: 'creditpoints',  label: 'Credit Points',     icon: <Wallet size={20} />,       component: <UserCreditPoints /> },
-        { id: 'referral',      label: 'Refer & Earn',      icon: <Gift size={20} />,         component: <UserReferral /> },
-        { id: 'badges',        label: 'Loyalty Badges',    icon: <Award size={20} />,        component: <UserLoyaltyBadges /> },
-        { id: 'userwishlist',  label: 'My Wishlist',       icon: <Heart size={20} />,        component: <UserWishlist /> },
-        { id: 'usercart',      label: 'My Cart',           icon: <ShoppingCart size={20} />, component: <UserCart /> },
-        { id: 'useraddress',   label: 'Manage Address',    icon: <MapPin size={20} />,       component: <UserAddress /> },
-        { id: 'usertickets',   label: 'Help & Support',    icon: <LifeBuoy size={20} />,     component: <UserTicket /> },
-    ];
+    const initialResolved = resolveDashboardTab(urlTab);
+    const [openTab, setOpenTab] = useState(initialResolved.tabId);
+    const [walletSection, setWalletSection] = useState(initialResolved.walletSection);
+    const activeTabRef = useRef(null);
+
+    // Keep tab in sync when URL changes (Navbar / bookmarks / back button)
+    useEffect(() => {
+        const resolved = resolveDashboardTab(urlTab);
+        setOpenTab(resolved.tabId);
+        setWalletSection(resolved.walletSection);
+        if (
+            urlTab &&
+            Object.prototype.hasOwnProperty.call(WALLET_URL_ALIASES, urlTab) &&
+            urlTab !== 'wallet'
+        ) {
+            window.history.replaceState(null, '', '/account/wallet');
+        }
+    }, [urlTab]);
+
+    const menuItems = useMemo(
+        () => [
+            { id: 'userprofile', label: 'Personal Info', icon: <User size={20} />, component: <UserProfile /> },
+            { id: 'userorders', label: 'My Orders', icon: <Package size={20} />, component: <UserOrders /> },
+            {
+                id: 'wallet',
+                label: 'My Wallet',
+                icon: <Wallet size={20} />,
+                component: <UserWallet initialSection={walletSection} />,
+            },
+            { id: 'badges', label: 'Loyalty Badges', icon: <Award size={20} />, component: <UserLoyaltyBadges /> },
+            { id: 'userwishlist', label: 'My Wishlist', icon: <Heart size={20} />, component: <UserWishlist /> },
+            { id: 'usercart', label: 'My Cart', icon: <ShoppingCart size={20} />, component: <UserCart /> },
+            { id: 'useraddress', label: 'Manage Address', icon: <MapPin size={20} />, component: <UserAddress /> },
+            { id: 'usertickets', label: 'Help & Support', icon: <LifeBuoy size={20} />, component: <UserTicket /> },
+        ],
+        [walletSection]
+    );
 
     // Deep Analyze Click Handler:
     // 1. If clicked tab is already open -> Close it (set to null).
     // 2. If clicked tab is different -> Open it.
     const handleTabClick = (tabId) => {
         if (openTab === tabId) {
-            setOpenTab(null); 
+            setOpenTab(null);
             window.history.replaceState(null, '', `/account`);
         } else {
             setOpenTab(tabId);
+            if (tabId === 'wallet') setWalletSection('overview');
             window.history.replaceState(null, '', `/account/${tabId}`);
         }
     };

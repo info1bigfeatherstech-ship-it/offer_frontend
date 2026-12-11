@@ -350,7 +350,7 @@ const ServiceabilityCheckerModal = ({
     >
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                            <CreditCard className="w-3.5 h-3.5 text-indigo-600" />
+                            <CreditCard className="w-3.5 h-3.5 text-brand-600" />
                             Prepaid Delivery
                           </span>
                           {selectedQuoteMode === "prepaid" && <Badge className="bg-brand-600 text-white text-[10px]">

@@ -21,6 +21,7 @@ import {
   PackageCheck,
   ZoomIn,
   AlertOctagon,
+  Ban,
   Copy,
   Check,
   Tag,
@@ -53,21 +54,54 @@ function resolveTrackTitle(ev) {
   return "Update";
 }
 
+/** Sticky / non-progress courier labels that Shiprocket/admin sync often re-emits. */
+function isNoisyTrackingTitle(title) {
+  const t = String(title || "").toLowerCase().trim();
+  return (
+    t === "custom order" ||
+    t === "new" ||
+    t === "order placed" ||
+    t === "shipment update" ||
+    /cancelled_on_shiprocket|cancelled on shiprocket/.test(t)
+  );
+}
+
+/**
+ * Collapse provider noise: same title (+ same detail) within a window,
+ * and consecutive sticky labels (e.g. Custom Order x4 from sync polls).
+ * Keeps meaningful repeats on different days (e.g. Pickup Not Done).
+ */
 function dedupeTimelineEvents(events) {
+  const NEAR_MS = 30 * 60 * 1000; // 30 min — sync polls land 2–5 min apart
   const out = [];
   for (const ev of events) {
     const t = ev.at ? Date.parse(ev.at) : NaN;
+    const title = String(ev.title || "").toLowerCase();
+    const detail = String(ev.detail || "").toLowerCase();
+    const last = out[out.length - 1];
+
+    // Consecutive identical sticky status → keep newest only (list is newest-first)
+    if (
+      last &&
+      String(last.title || "").toLowerCase() === title &&
+      String(last.detail || "").toLowerCase() === detail &&
+      isNoisyTrackingTitle(ev.title)
+    ) {
+      continue;
+    }
+
     const isDup = out.some((prev) => {
       const sameTitle =
-        String(prev.title || "").toLowerCase() ===
-        String(ev.title || "").toLowerCase();
+        String(prev.title || "").toLowerCase() === title;
       const sameDetail =
-        String(prev.detail || "").toLowerCase() ===
-        String(ev.detail || "").toLowerCase();
+        String(prev.detail || "").toLowerCase() === detail;
       if (!sameTitle || !sameDetail) return false;
       const tp = prev.at ? Date.parse(prev.at) : NaN;
       if (Number.isFinite(t) && Number.isFinite(tp)) {
-        return Math.abs(t - tp) <= 2 * 60 * 1000;
+        const windowMs = isNoisyTrackingTitle(ev.title)
+          ? 6 * 60 * 60 * 1000 // 6h for Custom Order / NEW spam
+          : NEAR_MS;
+        return Math.abs(t - tp) <= windowMs;
       }
       return (
         String(prev.location || "").toLowerCase() ===
@@ -286,9 +320,11 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
     shipped: 3,
     delivered: 4,
     rejected: -1,
+    cancelled: -1,
   };
   const currentStepIdx = statusOrderIndex[order.status] ?? 1;
   const isRejected = order.status === "rejected";
+  const isCancelled = order.status === "cancelled";
   return (
     <Drawer
       isOpen={isOpen && Boolean(propOrder)}
@@ -299,14 +335,14 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
     >
       <div className="space-y-6">
         {/* Top Status & Quick Copy Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200/80">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-gradient-to-r from-brand-50 to-slate-50 rounded-2xl border border-brand-100">
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-500 font-mono font-bold">
+            <span className="text-xs text-brand-800 font-mono font-bold">
               {order.orderNumber}
             </span>
             <button
               onClick={handleCopyOrderNumber}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-600 transition-colors"
+              className="p-1 rounded-md text-brand-400 hover:text-brand-700 transition-colors"
               title="Copy ID"
             >
               {copiedId ? (
@@ -324,7 +360,8 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
 
         {/* Status Stepper / Timeline */}
         <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-soft">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-brand-600/80 mb-4 flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-brand-500" />
             Fulfillment Progress
           </h4>
 
@@ -338,6 +375,20 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
                   {order.rejectionReason ||
                     order.adminNote ||
                     "Item allocation declined by supplier."}
+                </p>
+              </div>
+            </div>
+          ) : isCancelled ? (
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs">
+              <Ban className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
+              <div>
+                <p className="font-semibold text-sm text-amber-900">Order Cancelled</p>
+                <p className="mt-1 leading-relaxed text-amber-800/90">
+                  {order.cancelReason ||
+                    order.adminNote ||
+                    (order.providerStatus
+                      ? `Courier status: ${order.providerStatus}`
+                      : "This order or its shipment was cancelled after it was accepted for fulfillment.")}
                 </p>
               </div>
             </div>
@@ -428,10 +479,10 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
           );
 
           return (
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-soft">
+            <div className="bg-white border border-blue-100 rounded-2xl p-5 shadow-soft">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Navigation className="w-3.5 h-3.5 text-brand-600" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-700/80 flex items-center gap-1.5">
+                  <Navigation className="w-3.5 h-3.5 text-blue-600" />
                   Shipping & Tracking
                 </h4>
                 {liveStatus && (
@@ -443,8 +494,8 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
               </div>
 
               {!hasTrackingSignal ? (
-                <div className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600">
-                  <Package className="w-5 h-5 shrink-0 text-slate-400 mt-0.5" />
+                <div className="flex items-start gap-3 p-3.5 rounded-xl bg-blue-50/50 border border-blue-100 text-slate-600">
+                  <Package className="w-5 h-5 shrink-0 text-blue-400 mt-0.5" />
                   <div>
                     <p className="text-sm font-semibold text-slate-800">
                       Tracking not available yet
@@ -458,8 +509,8 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
               ) : (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
-                      <span className="text-[10px] font-semibold uppercase text-slate-400 block mb-1">
+                    <div className="p-3 rounded-xl bg-blue-50/40 border border-blue-100">
+                      <span className="text-[10px] font-semibold uppercase text-blue-600/80 block mb-1">
                         AWB / Tracking No.
                       </span>
                       {awb ? (
@@ -470,7 +521,7 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
                           <button
                             type="button"
                             onClick={handleCopyAwb}
-                            className="p-1 rounded-md text-slate-400 hover:text-slate-700 transition-colors shrink-0"
+                            className="p-1 rounded-md text-blue-400 hover:text-blue-700 transition-colors shrink-0"
                             title="Copy AWB"
                           >
                             {copiedAwb ? (
@@ -486,8 +537,8 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
                         </span>
                       )}
                     </div>
-                    <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70">
-                      <span className="text-[10px] font-semibold uppercase text-slate-400 block mb-1">
+                    <div className="p-3 rounded-xl bg-emerald-50/40 border border-emerald-100">
+                      <span className="text-[10px] font-semibold uppercase text-emerald-700/80 block mb-1">
                         Courier
                       </span>
                       <span className="text-sm font-semibold text-slate-800">
@@ -496,7 +547,7 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
                           "—"}
                       </span>
                       {order.estimatedDelivery && (
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-[11px] text-emerald-800/70 mt-1">
                           ETA: {String(order.estimatedDelivery)}
                         </p>
                       )}
@@ -504,9 +555,16 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
                   </div>
 
                   {shippingTimeline.length > 0 ? (
-                    <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50/40">
+                    <div
+                      className={`rounded-xl overflow-hidden transition-colors ${
+                        timelineOpen
+                          ? "border-2 border-brand-400 bg-brand-50/30 shadow-sm"
+                          : "border-2 border-brand-200 bg-gradient-to-r from-brand-50/80 to-blue-50/50"
+                      }`}
+                    >
                       <button
                         type="button"
+                        aria-expanded={timelineOpen}
                         onClick={() => {
                           setTimelineOpen((v) => {
                             const next = !v;
@@ -514,31 +572,47 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
                             return next;
                           });
                         }}
-                        className="w-full flex items-center justify-between gap-3 px-3.5 py-3 text-left hover:bg-slate-50 transition-colors"
+                        className="w-full flex items-center justify-between gap-3 px-3.5 py-3.5 text-left hover:bg-brand-50/80 active:bg-brand-100/50 transition-colors"
                       >
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">
                             Tracking timeline
                           </p>
                           <p className="text-sm font-semibold text-slate-900 truncate mt-0.5">
                             {shippingTimeline[0]?.title || "Shipment updates"}
-                            <span className="text-slate-400 font-medium">
+                            <span className="text-brand-600/80 font-medium">
                               {" "}
                               · {shippingTimeline.length} update
                               {shippingTimeline.length === 1 ? "" : "s"}
                             </span>
                           </p>
+                          <p className="text-[11px] text-brand-600 font-medium mt-1">
+                            {timelineOpen
+                              ? "Tap to hide updates"
+                              : "Tap to view full tracking history"}
+                          </p>
                         </div>
-                        <ChevronDown
-                          className={`w-5 h-5 shrink-0 text-slate-400 transition-transform ${
-                            timelineOpen ? "rotate-180 text-brand-600" : ""
+                        <span
+                          className={`inline-flex items-center gap-1 shrink-0 rounded-lg px-2.5 py-2 text-xs font-bold border transition-colors ${
+                            timelineOpen
+                              ? "bg-brand-600 text-white border-brand-600"
+                              : "bg-white text-brand-700 border-brand-300 shadow-sm"
                           }`}
-                        />
+                        >
+                          <span className="hidden xs:inline sm:inline">
+                            {timelineOpen ? "Hide" : "View"}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform ${
+                              timelineOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </span>
                       </button>
 
                       {timelineOpen && (
-                        <div className="px-3 pb-3 pt-1 border-t border-slate-200/80 bg-white">
-                          <p className="text-[10px] text-slate-400 font-medium mb-2.5 px-0.5">
+                        <div className="px-3 pb-3 pt-1 border-t border-brand-200/80 bg-white">
+                          <p className="text-[10px] text-brand-600/70 font-medium mb-2.5 px-0.5">
                             Tap a row for details
                           </p>
                           <ol className="relative space-y-2">
@@ -823,7 +897,7 @@ const OrderDetailDrawer = ({ order: propOrder, isOpen, onClose }) => {
               </h4>
               {order.shippingPaymentMode && (
                 <span
-                  className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${order.shippingPaymentMode === "cod" ? "bg-amber-100 text-amber-800" : "bg-indigo-100 text-indigo-800"}`}
+                  className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${order.shippingPaymentMode === "cod" ? "bg-amber-100 text-amber-800" : "bg-brand-100 text-brand-800"}`}
                 >
                   {order.shippingPaymentMode === "cod"
                     ? "Cash on Delivery (COD)"

@@ -9,6 +9,10 @@ import { ServiceabilityPage } from "./pages/ServiceabilityPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ActivatePage } from "./pages/ActivatePage";
+import { RenewPage } from "./pages/RenewPage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { AnalyticsPage } from "./pages/AnalyticsPage";
+import { CustomersPage } from "./pages/CustomersPage";
 import {
   ensureDropshipperSession,
   getAuthToken,
@@ -106,6 +110,7 @@ const PublicRoute = ({ children }) => {
 
 export const DropshipperApp = () => {
   return (
+    <div className="dropshipper-shell min-h-screen">
     <Routes>
       <Route
         path="login"
@@ -132,9 +137,14 @@ export const DropshipperApp = () => {
         <Route path="orders" element={<OrdersPage />} />
         <Route path="orders/create" element={<CreateOrderPage />} />
         <Route path="orders/serviceability" element={<ServiceabilityPage />} />
+        <Route path="customers" element={<CustomersPage />} />
+        <Route path="analytics" element={<AnalyticsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="renew" element={<RenewPage />} />
         <Route path="*" element={<Navigate to="/dropshipper/products" replace />} />
       </Route>
     </Routes>
+    </div>
   );
 };
 

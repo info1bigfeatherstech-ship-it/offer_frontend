@@ -988,6 +988,38 @@ export default function AdminOrderDetailView({
   ]);
   const quoteShip = order?.shippingSnapshot || {};
   const coupon = order?.appliedCoupon;
+  const appliedReferral = order?.appliedReferral;
+  const discountNameLabel = (() => {
+    const referralCode =
+      (typeof appliedReferral === "object" && appliedReferral?.code) ||
+      (typeof appliedReferral === "string" ? appliedReferral : "") ||
+      "";
+    const couponCode =
+      (typeof coupon === "object" && coupon?.code) ||
+      (typeof coupon === "string" ? coupon : "") ||
+      "";
+    if (referralCode) return `Referral (${referralCode})`;
+    if (couponCode) {
+      if (/^RF-\d+$/i.test(String(couponCode).trim())) {
+        return `Referral (${couponCode})`;
+      }
+      return `Coupon (${couponCode})`;
+    }
+    const badgeTitle =
+      order?.appliedBadgeOffer?.title || order?.appliedBadgeOffer?.badgeName;
+    if (badgeTitle && Number(order?.appliedBadgeOffer?.discountInr) > 0) {
+      return `Badge (${badgeTitle})`;
+    }
+    if (Number(order?.loyaltyPoints?.discountInr) > 0) {
+      const pts = Number(order?.loyaltyPoints?.redeemed || 0);
+      return pts > 0 ? `Loyalty (${pts} pts)` : "Loyalty points";
+    }
+    if (Number(order?.creditPoints?.discountInr) > 0) {
+      const pts = Number(order?.creditPoints?.redeemed || 0);
+      return pts > 0 ? `Store credit (${pts} pts)` : "Store credit";
+    }
+    return "Discount";
+  })();
 
   if (loading && !order) {
     return (
@@ -1588,9 +1620,11 @@ export default function AdminOrderDetailView({
                       </span>
                     </div>
                     {Number(order.discount) > 0 && (
-                      <div className="flex justify-between text-blue-700">
-                        <span>Discount{coupon?.code ? ` (${coupon.code})` : ""}</span>
-                        <span>−{formatInr(order.discount)}</span>
+                      <div className="flex justify-between text-blue-700 gap-3">
+                        <span className="min-w-0 truncate" title={discountNameLabel}>
+                          {discountNameLabel}
+                        </span>
+                        <span className="shrink-0">−{formatInr(order.discount)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-base font-black text-slate-900 pt-2 border-t border-slate-200">

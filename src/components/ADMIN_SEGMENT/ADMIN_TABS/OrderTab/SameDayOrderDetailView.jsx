@@ -34,6 +34,37 @@ function formatPackageDims(dims) {
   return `${l} × ${w} × ${h} cm`;
 }
 
+/** Human-readable discount source for order history (coupon / referral / points / badge). */
+function formatOrderDiscountLabel(order) {
+  const referralCode =
+    (typeof order?.appliedReferral === "object" && order?.appliedReferral?.code) ||
+    (typeof order?.appliedReferral === "string" ? order.appliedReferral : "") ||
+    "";
+  const couponCode =
+    (typeof order?.appliedCoupon === "object" && order?.appliedCoupon?.code) ||
+    (typeof order?.appliedCoupon === "string" ? order.appliedCoupon : "") ||
+    "";
+  if (referralCode) return `Referral (${referralCode})`;
+  if (couponCode) {
+    if (/^RF-\d+$/i.test(String(couponCode).trim())) return `Referral (${couponCode})`;
+    return `Coupon (${couponCode})`;
+  }
+  const badgeTitle =
+    order?.appliedBadgeOffer?.title || order?.appliedBadgeOffer?.badgeName;
+  if (badgeTitle && Number(order?.appliedBadgeOffer?.discountInr) > 0) {
+    return `Badge (${badgeTitle})`;
+  }
+  if (Number(order?.loyaltyPoints?.discountInr) > 0) {
+    const pts = Number(order?.loyaltyPoints?.redeemed || 0);
+    return pts > 0 ? `Loyalty (${pts} pts)` : "Loyalty points";
+  }
+  if (Number(order?.creditPoints?.discountInr) > 0) {
+    const pts = Number(order?.creditPoints?.redeemed || 0);
+    return pts > 0 ? `Store credit (${pts} pts)` : "Store credit";
+  }
+  return "Discount";
+}
+
 function lineIds(line) {
   const productId = String(line?.productId?._id || line?.productId || "").trim();
   const variantId = String(line?.variantId?._id || line?.variantId || "").trim();
@@ -238,7 +269,7 @@ function SameDayItemEditPanel({ order, orderId, disabled, onApplied }) {
   const displaySubtotal = preview?.after?.subtotal ?? order?.subtotal;
   const displayTotal = preview?.after?.totalAmount ?? order?.totalAmount;
   const displayDiscount = preview?.after?.discount ?? order?.discount;
-  const couponCode = order?.appliedCoupon?.code;
+  const discountLabel = formatOrderDiscountLabel(order);
 
   return (
     <div className="rounded-md border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -361,7 +392,7 @@ function SameDayItemEditPanel({ order, orderId, disabled, onApplied }) {
         </div>
         {Number(displayDiscount) > 0 && (
           <div className="flex justify-between text-emerald-700">
-            <span>Discount{couponCode ? ` (${couponCode})` : ""}</span>
+            <span title={discountLabel}>{discountLabel}</span>
             <span>−{formatInr(displayDiscount)}</span>
           </div>
         )}
@@ -485,7 +516,7 @@ function SameDayCustomerAddressCard({ order }) {
 function SameDayItemsReadOnly({ order }) {
   const items = Array.isArray(order?.items) ? order.items : [];
   const weightSnap = order?.shippingWeightSnapshot;
-  const coupon = order?.appliedCoupon;
+  const discountLabel = formatOrderDiscountLabel(order);
   return (
     <div className="bg-white rounded-md border border-slate-200 shadow-sm overflow-hidden">
       <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/80 flex flex-wrap items-start justify-between gap-2">
@@ -542,7 +573,7 @@ function SameDayItemsReadOnly({ order }) {
         </div>
         {Number(order?.discount) > 0 && (
           <div className="flex justify-between text-blue-700">
-            <span>Discount{coupon?.code ? ` (${coupon.code})` : ""}</span>
+            <span title={discountLabel}>{discountLabel}</span>
             <span>−{formatInr(order.discount)}</span>
           </div>
         )}

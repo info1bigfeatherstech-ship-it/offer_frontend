@@ -631,62 +631,108 @@ const OrderDetail = ({ orderId, onBack }) => {
 
       {/* TOTALS */}
       {(() => {
-        const refObj =
+        // Canonical order fields: appliedCoupon / appliedReferral / loyaltyPoints / creditPoints / appliedBadgeOffer
+        const appliedCoupon =
+          order?.appliedCoupon && typeof order.appliedCoupon === "object"
+            ? order.appliedCoupon
+            : null;
+        const appliedReferral =
+          order?.appliedReferral && typeof order.appliedReferral === "object"
+            ? order.appliedReferral
+            : null;
+        const appliedBadge =
+          (order?.appliedBadgeOffer && typeof order.appliedBadgeOffer === "object"
+            ? order.appliedBadgeOffer
+            : null) ||
+          (order?.badgeOfferApplied && typeof order.badgeOfferApplied === "object"
+            ? order.badgeOfferApplied
+            : null);
+
+        const legacyRefObj =
           (order?.referralApplied && typeof order.referralApplied === "object"
             ? order.referralApplied
             : null) ||
           (order?.referral && typeof order.referral === "object" ? order.referral : null);
-        const refCode =
-          order?.referralCode ||
-          order?.appliedReferralCode ||
-          refObj?.code ||
-          (typeof order?.referralApplied === "string" ? order.referralApplied : "") ||
-          "";
-
-        const couponObj =
+        const legacyCouponObj =
           (order?.couponApplied && typeof order.couponApplied === "object"
             ? order.couponApplied
             : null) ||
           (order?.coupon && typeof order.coupon === "object" ? order.coupon : null);
+
+        const refCode =
+          appliedReferral?.code ||
+          order?.referralCode ||
+          order?.appliedReferralCode ||
+          legacyRefObj?.code ||
+          (typeof order?.appliedReferral === "string" ? order.appliedReferral : "") ||
+          (typeof order?.referralApplied === "string" ? order.referralApplied : "") ||
+          "";
+
         const couponLabel =
+          appliedCoupon?.code ||
           order?.couponCode ||
           order?.appliedCouponCode ||
-          couponObj?.code ||
+          legacyCouponObj?.code ||
+          (typeof order?.appliedCoupon === "string" ? order.appliedCoupon : "") ||
           (typeof order?.couponApplied === "string" ? order.couponApplied : "") ||
           order?.promoCode ||
           order?.promotion?.code ||
           "";
 
         const loyaltyPts = Number(
-          order?.loyaltyPointsRedeemed ?? order?.loyalty?.pointsRedeemed ?? 0
-        );
-        const creditPts = Number(
-          order?.creditPointsRedeemed ?? order?.credit?.pointsRedeemed ?? 0
-        );
-
-        const promoDiscount = Number(
-          order?.referralDiscount ??
-            refObj?.discount ??
-            order?.couponDiscount ??
-            order?.promotionDiscount ??
-            order?.discountAmount ??
-            order?.discount ??
+          order?.loyaltyPoints?.redeemed ??
+            order?.loyaltyPointsRedeemed ??
+            order?.loyalty?.pointsRedeemed ??
             0
         );
+        const creditPts = Number(
+          order?.creditPoints?.redeemed ??
+            order?.creditPointsRedeemed ??
+            order?.credit?.pointsRedeemed ??
+            0
+        );
+
+        const referralDisc = Number(
+          appliedReferral?.discountInr ??
+            appliedReferral?.discount ??
+            order?.referralDiscount ??
+            legacyRefObj?.discountInr ??
+            legacyRefObj?.discount ??
+            0
+        );
+        const couponDisc = Number(
+          appliedCoupon?.discount ??
+            order?.couponDiscount ??
+            legacyCouponObj?.discount ??
+            0
+        );
+        // Generic order.discount is the checkout promo total (coupon OR referral)
+        const genericDiscount = Number(
+          order?.promotionDiscount ?? order?.discountAmount ?? order?.discount ?? 0
+        );
+        const promoDiscount = Math.max(
+          referralDisc,
+          couponDisc,
+          // Prefer typed amounts; fall back to generic only when no loyalty/credit typed discount
+          0
+        ) || genericDiscount;
+
         const loyaltyDisc = Number(
-          order?.loyaltyDiscount ??
+          order?.loyaltyPoints?.discountInr ??
+            order?.loyaltyDiscount ??
             order?.loyaltyPointsDiscount ??
             order?.loyalty?.discount ??
             0
         );
         const creditDisc = Number(
-          order?.creditDiscount ??
+          order?.creditPoints?.discountInr ??
+            order?.creditDiscount ??
             order?.creditPointsDiscount ??
             order?.credit?.discount ??
             0
         );
         const badgeDisc = Number(
-          order?.badgeOfferApplied?.discountInr ?? order?.badgeDiscount ?? 0
+          appliedBadge?.discountInr ?? order?.badgeDiscount ?? 0
         );
 
         const isReferralInCoupon = /^RF-\d+$/i.test(String(couponLabel || "").trim());
@@ -695,14 +741,31 @@ const OrderDetail = ({ orderId, onBack }) => {
 
         // If backend put loyalty/credit/badge amount into generic `discount` instead of separate fields:
         const genericOnlyFromLoyalty =
-          promoDiscount > 0 && loyaltyDisc === 0 && loyaltyPts > 0 && !effectiveRefCode && !effectiveCouponCode;
+          promoDiscount > 0 &&
+          loyaltyDisc === 0 &&
+          loyaltyPts > 0 &&
+          !effectiveRefCode &&
+          !effectiveCouponCode;
         const genericOnlyFromCredit =
-          promoDiscount > 0 && creditDisc === 0 && creditPts > 0 && !effectiveRefCode && !effectiveCouponCode && !genericOnlyFromLoyalty;
+          promoDiscount > 0 &&
+          creditDisc === 0 &&
+          creditPts > 0 &&
+          !effectiveRefCode &&
+          !effectiveCouponCode &&
+          !genericOnlyFromLoyalty;
         const genericOnlyFromBadge =
-          promoDiscount > 0 && badgeDisc === 0 && Boolean(order?.badgeOfferApplied?.title) && !effectiveRefCode && !effectiveCouponCode && !genericOnlyFromLoyalty && !genericOnlyFromCredit;
+          promoDiscount > 0 &&
+          badgeDisc === 0 &&
+          Boolean(appliedBadge?.title) &&
+          !effectiveRefCode &&
+          !effectiveCouponCode &&
+          !genericOnlyFromLoyalty &&
+          !genericOnlyFromCredit;
 
         const effectivePromoDiscount =
-          genericOnlyFromLoyalty || genericOnlyFromCredit || genericOnlyFromBadge ? 0 : promoDiscount;
+          genericOnlyFromLoyalty || genericOnlyFromCredit || genericOnlyFromBadge
+            ? 0
+            : promoDiscount;
         const effectiveLoyaltyDisc = genericOnlyFromLoyalty ? promoDiscount : loyaltyDisc;
         const effectiveCreditDisc = genericOnlyFromCredit ? promoDiscount : creditDisc;
         const effectiveBadgeDisc = genericOnlyFromBadge ? promoDiscount : badgeDisc;
@@ -718,17 +781,17 @@ const OrderDetail = ({ orderId, onBack }) => {
         ).toLowerCase();
 
         const promoLabel = effectiveRefCode
-          ? `Referral Discount (${effectiveRefCode})`
+          ? `Referral (${effectiveRefCode})`
           : effectiveCouponCode
-            ? `Coupon Discount (${effectiveCouponCode})`
+            ? `Coupon (${effectiveCouponCode})`
             : discountKind.includes("referral")
-              ? "Referral Discount"
+              ? "Referral discount"
               : discountKind.includes("coupon") || discountKind.includes("promo")
-                ? "Coupon Discount"
+                ? "Coupon discount"
                 : discountKind.includes("loyalty")
-                  ? "Loyalty Points"
+                  ? "Loyalty points"
                   : discountKind.includes("credit")
-                    ? "Credit Points"
+                    ? "Credit points"
                     : "Discount";
 
         const totalsCells = [
@@ -745,7 +808,7 @@ const OrderDetail = ({ orderId, onBack }) => {
           ...(effectiveLoyaltyDisc > 0
             ? [
                 {
-                  label: loyaltyPts > 0 ? `Loyalty Points (${loyaltyPts} pts)` : "Loyalty Points",
+                  label: loyaltyPts > 0 ? `Loyalty (${loyaltyPts} pts)` : "Loyalty points",
                   value: `−${fmt(effectiveLoyaltyDisc)}`,
                   green: true,
                 },
@@ -754,18 +817,20 @@ const OrderDetail = ({ orderId, onBack }) => {
           ...(effectiveCreditDisc > 0
             ? [
                 {
-                  label: creditPts > 0 ? `Credit Points (${creditPts} pts)` : "Credit Points",
+                  label: creditPts > 0 ? `Store credit (${creditPts} pts)` : "Store credit",
                   value: `−${fmt(effectiveCreditDisc)}`,
                   green: true,
                 },
               ]
             : []),
-          ...(effectiveBadgeDisc > 0 && effectivePromoDiscount === 0
+          ...(effectiveBadgeDisc > 0
             ? [
                 {
-                  label: order?.badgeOfferApplied?.title
-                    ? `Badge Offer (${order.badgeOfferApplied.title})`
-                    : "Badge Offer",
+                  label: appliedBadge?.title
+                    ? `Badge (${appliedBadge.title})`
+                    : appliedBadge?.badgeName
+                      ? `Badge (${appliedBadge.badgeName})`
+                      : "Badge offer",
                   value: `−${fmt(effectiveBadgeDisc)}`,
                   green: true,
                 },

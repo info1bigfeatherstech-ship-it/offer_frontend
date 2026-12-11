@@ -10,7 +10,7 @@
   --color-secondary-hover: #c2181d;
   --color-accent: #09cdff;
 
-  /* Dropshipper Dashboard brand tokens */
+  /* Shared brand tokens (admin + legacy). Dropship overrides these under .dropshipper-shell. */
   --color-brand-50: #EEF2FF;
   --color-brand-100: #E0E7FF;
   --color-brand-200: #C7D2FE;
@@ -27,6 +27,25 @@
   --shadow-soft: 0 4px 16px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -2px rgba(15, 23, 42, 0.03);
   --shadow-soft-lg: 0 10px 25px -3px rgba(15, 23, 42, 0.08), 0 4px 10px -3px rgba(15, 23, 42, 0.03);
   --shadow-soft-indigo: 0 8px 24px -4px rgba(79, 70, 229, 0.18);
+}
+
+/*
+ * Dropshipper panel only — light OfferWaleBaba tadka (navy primary + soft red glow).
+ * Scoped so admin / storefront brand-* indigo stays unchanged.
+ */
+.dropshipper-shell {
+  --color-brand-50: #f2f4f8;
+  --color-brand-100: #e4e9f1;
+  --color-brand-200: #c5d0e0;
+  --color-brand-300: #8fa3c0;
+  --color-brand-400: #5a7399;
+  --color-brand-500: #1a2a4e;
+  --color-brand-600: #0a1128;
+  --color-brand-700: #070d1c;
+  --color-brand-800: #050914;
+  --color-brand-900: #03060c;
+  --color-brand-950: #020408;
+  --shadow-soft-indigo: 0 8px 24px -4px rgba(10, 17, 40, 0.22);
 }
 
 .glass-header {

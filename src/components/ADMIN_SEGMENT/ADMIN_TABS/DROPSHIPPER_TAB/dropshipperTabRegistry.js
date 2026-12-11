@@ -3,6 +3,7 @@ import { lazy } from "react";
 const DropshipperSettingsTab = lazy(() => import("./DropshipperSettingsTab"));
 const RequestsTab = lazy(() => import("./RequestsTab"));
 const AccountsTab = lazy(() => import("./AccountsTab"));
+const DropshipCustomersTab = lazy(() => import("./DropshipCustomersTab"));
 const DropshipOrderTab = lazy(() => import("./DropshipOrderTab"));
 const DropshipAnalyticsTab = lazy(() => import("./DropshipAnalyticsTab"));
 
@@ -24,6 +25,12 @@ export const DROPSHIPPER_TAB_REGISTRY = [
     label: "Accounts",
     icon: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2m8-10a4 4 0 100-8 4 4 0 000 8zm7-3a3 3 0 010 6M21 21v-2a4 4 0 00-3-3.87",
     component: AccountsTab,
+  },
+  {
+    id: "customers",
+    label: "Customers",
+    icon: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2m8-10a4 4 0 100-8 4 4 0 000 8zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75",
+    component: DropshipCustomersTab,
   },
   {
     id: "orders",

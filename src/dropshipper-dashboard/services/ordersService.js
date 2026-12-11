@@ -1,5 +1,73 @@
 import { apiFetch } from "../lib/api";
 import { useStore } from "../store/useStore";
+
+/**
+ * Map backend order + shipment signals to dropshipper UI status.
+ * - rejected: never fulfilled (admin declined / payment failed / cancel before courier)
+ * - cancelled: after booking/fulfillment path (AWB, tracking, or courier cancel)
+ * Does not invent statuses for unrelated storefronts — dropship list only.
+ */
+function isCourierCancelSignal(providerStatus) {
+  const s = String(providerStatus || "").toLowerCase();
+  if (!s) return false;
+  // Match Canceled / cancelled / cancelled_on_shiprocket / auto cancel / Pickup Cancelled
+  return /cancel/.test(s);
+}
+
+function resolveDropshipperUiStatus({
+  rawStatus,
+  providerStatus,
+  awbCode,
+  trackingEvents,
+  shippedAt,
+  outForDeliveryAt
+}) {
+  const status = String(rawStatus || "pending").toLowerCase().trim();
+  const hasShipmentEvidence =
+    Boolean(awbCode) ||
+    Boolean(shippedAt) ||
+    Boolean(outForDeliveryAt) ||
+    (Array.isArray(trackingEvents) && trackingEvents.length > 0) ||
+    isCourierCancelSignal(providerStatus);
+
+  // Explicit admin/system reject (or unpaid failure before fulfillment)
+  if (status === "rejected" || status === "failed" || status === "payment_failed") {
+    return "rejected";
+  }
+
+  // Terminal cancel on the order document
+  if (status === "cancelled" || status === "canceled") {
+    // Pre-approval decline: admin cancelled while still pending, no courier activity
+    if (!hasShipmentEvidence) return "rejected";
+    return "cancelled";
+  }
+
+  // Courier cancelled after Ship Now / AWB — even if orderStatus not yet terminal
+  if (
+    hasShipmentEvidence &&
+    isCourierCancelSignal(providerStatus) &&
+    status !== "delivered"
+  ) {
+    return "cancelled";
+  }
+
+  const statusMap = {
+    pending: "pending",
+    confirmed: "approved",
+    approved: "approved",
+    processing: "approved",
+    "ready to ship": "approved",
+    ready_to_ship: "approved",
+    dispatched: "shipped",
+    shipped: "shipped",
+    "in transit": "shipped",
+    in_transit: "shipped",
+    out_for_delivery: "shipped",
+    delivered: "delivered"
+  };
+  return statusMap[status] || "pending";
+}
+
 function normalizeBackendOrder(raw) {
   if (!raw) return {};
   const meta = raw.dropshipMeta || {};
@@ -88,30 +156,6 @@ function normalizeBackendOrder(raw) {
     quantity: 1,
     total: Number(raw.subtotal || raw.totalAmount || 0)
   };
-  const statusMap = {
-    pending: "pending",
-    confirmed: "approved",
-    approved: "approved",
-    processing: "approved",
-    "ready to ship": "approved",
-    ready_to_ship: "approved",
-    dispatched: "shipped",
-    shipped: "shipped",
-    "in transit": "shipped",
-    in_transit: "shipped",
-    delivered: "delivered",
-    cancelled: "rejected",
-    canceled: "rejected",
-    rejected: "rejected",
-    failed: "rejected"
-  };
-  const rawStatus = (raw.orderStatus || raw.status || "pending").toLowerCase();
-  let status = statusMap[rawStatus] || "pending";
-  const orderId = raw.orderId || raw.id || raw._id || "OWB-DS-" + Math.floor(Math.random() * 9e5 + 1e5);
-  const timeline = Array.isArray(raw.timeline) ? raw.timeline : [
-    { status: "created", label: "Order Placed", timestamp: raw.createdAt || (/* @__PURE__ */ new Date()).toISOString() },
-    { status, label: status === "pending" ? "Pending Approval" : "Status Updated", timestamp: raw.updatedAt || (/* @__PURE__ */ new Date()).toISOString() }
-  ];
   const shipment = raw.shipmentInfo || {};
   const awbCode = String(
     shipment.awbCode ||
@@ -133,6 +177,37 @@ function normalizeBackendOrder(raw) {
   const providerStatus = shipment.providerStatus
     ? String(shipment.providerStatus).trim()
     : "";
+  const rawStatus = String(raw.orderStatus || raw.status || "pending")
+    .toLowerCase()
+    .trim();
+  const status = resolveDropshipperUiStatus({
+    rawStatus,
+    providerStatus,
+    awbCode,
+    trackingEvents,
+    shippedAt: shipment.shippedAt,
+    outForDeliveryAt: shipment.outForDeliveryAt
+  });
+  const orderId = raw.orderId || raw.id || raw._id || "OWB-DS-" + Math.floor(Math.random() * 9e5 + 1e5);
+  const statusTimelineLabel =
+    status === "pending"
+      ? "Pending Approval"
+      : status === "rejected"
+        ? "Rejected by Admin"
+        : status === "cancelled"
+          ? "Order Cancelled"
+          : "Status Updated";
+  const timeline = Array.isArray(raw.timeline) ? raw.timeline : [
+    { status: "created", label: "Order Placed", timestamp: raw.createdAt || (/* @__PURE__ */ new Date()).toISOString() },
+    { status, label: statusTimelineLabel, timestamp: raw.updatedAt || (/* @__PURE__ */ new Date()).toISOString() }
+  ];
+  const cancelNote =
+    status === "cancelled"
+      ? raw.adminNote ||
+        raw.rejectionReason ||
+        (providerStatus ? `Courier status: ${providerStatus}` : null) ||
+        "Order or shipment was cancelled after processing."
+      : void 0;
   return {
     id: orderId,
     orderNumber: orderId,
@@ -145,6 +220,7 @@ function normalizeBackendOrder(raw) {
     orderStatusRaw: rawStatus,
     adminNote: raw.adminNote || raw.rejectionReason || void 0,
     rejectionReason: status === "rejected" ? raw.rejectionReason || raw.adminNote : void 0,
+    cancelReason: cancelNote,
     trackingNumber: awbCode || void 0,
     awbCode: awbCode || void 0,
     labelAvailable: Boolean(awbCode),
@@ -358,5 +434,6 @@ const ordersService = {
 };
 export {
   normalizeBackendOrder,
+  resolveDropshipperUiStatus,
   ordersService
 };

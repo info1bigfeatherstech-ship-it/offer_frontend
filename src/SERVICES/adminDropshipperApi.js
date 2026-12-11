@@ -341,3 +341,18 @@ export async function getDropshipperPartnerDetail(id, params = {}) {
   );
   return res.data;
 }
+
+/** Customers saved for one dropship partner (scoped). */
+export async function getDropshipperPartnerCustomers(id, params = {}) {
+  const res = await axiosInstance.get(
+    `${BASE}/accounts/${encodeURIComponent(id)}/customers`,
+    adminRequest({ params })
+  );
+  return res.data;
+}
+
+/** Admin CRM across partners. Optional dropshipperId filter. */
+export async function listDropshipperCustomers(params = {}) {
+  const res = await axiosInstance.get(`${BASE}/customers`, adminRequest({ params }));
+  return res.data;
+}

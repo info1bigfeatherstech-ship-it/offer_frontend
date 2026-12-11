@@ -134,6 +134,7 @@ const useStore = create((set, get) => {
             approved: "Approved by Admin",
             shipped: "Shipped to Customer",
             delivered: "Delivered",
+            cancelled: "Order Cancelled",
             rejected: "Rejected by Admin"
           };
           return {
@@ -141,12 +142,13 @@ const useStore = create((set, get) => {
             status,
             adminNote: adminNote || o.adminNote,
             rejectionReason: status === "rejected" ? adminNote : o.rejectionReason,
+            cancelReason: status === "cancelled" ? adminNote || o.cancelReason : o.cancelReason,
             updatedAt: now,
             timeline: [
               ...o.timeline,
               {
                 status,
-                label: statusLabels[status],
+                label: statusLabels[status] || status,
                 timestamp: now,
                 note: adminNote
               }
@@ -159,12 +161,23 @@ const useStore = create((set, get) => {
           status,
           adminNote: adminNote || state.selectedOrderForDetail.adminNote,
           rejectionReason: status === "rejected" ? adminNote : state.selectedOrderForDetail.rejectionReason,
+          cancelReason:
+            status === "cancelled"
+              ? adminNote || state.selectedOrderForDetail.cancelReason
+              : state.selectedOrderForDetail.cancelReason,
           updatedAt: now,
           timeline: [
             ...state.selectedOrderForDetail.timeline,
             {
               status,
-              label: status === "approved" ? "Approved by Admin" : status === "rejected" ? "Rejected by Admin" : status,
+              label:
+                status === "approved"
+                  ? "Approved by Admin"
+                  : status === "rejected"
+                    ? "Rejected by Admin"
+                    : status === "cancelled"
+                      ? "Order Cancelled"
+                      : status,
               timestamp: now,
               note: adminNote
             }

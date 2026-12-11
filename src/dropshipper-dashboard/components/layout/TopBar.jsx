@@ -76,20 +76,40 @@ const TopBar = () => {
   const isServiceability =
     location.pathname === "/dropshipper/orders/serviceability";
   const isCreateOrder = location.pathname === "/dropshipper/orders/create";
+  const isCustomers = location.pathname.startsWith("/dropshipper/customers");
+  const isAnalytics = location.pathname.startsWith("/dropshipper/analytics");
+  const isProfile = location.pathname.startsWith("/dropshipper/profile");
+  const isRenew = location.pathname.startsWith("/dropshipper/renew");
   const pageTitle = isProducts
     ? "Product Catalog"
     : isServiceability
       ? "Route Serviceability & Rates"
       : isCreateOrder
         ? "Create New Order"
-        : "Orders & Fulfillment";
+        : isCustomers
+          ? "My Customers"
+          : isAnalytics
+            ? "My Analytics"
+            : isProfile
+              ? "My Profile"
+              : isRenew
+                ? "Renew Subscription"
+                : "Orders & Fulfillment";
   const pageSubtitle = isProducts
     ? "Browse verified supplier inventory with locked wholesale dropship prices"
     : isServiceability
       ? "Verify carrier delivery availability, calculate exact freight costs & compare Prepaid vs COD"
       : isCreateOrder
         ? "Dispatch supplier verified inventory directly to your end customer"
-        : "Track customer orders, review approval status, and submit new shipments";
+        : isCustomers
+          ? "Saved end-customer details from your orders — reuse for faster reorders"
+          : isAnalytics
+            ? "Orders, sales, customers, and catalog performance for your account"
+            : isProfile
+              ? "Subscription dates, business details, and renewal history"
+              : isRenew
+                ? "Extend your dropship access with a secure Razorpay payment"
+                : "Track customer orders, review approval status, and submit new shipments";
   const unreadCount = notifications.filter((n) => !n.read).length;
   const q = searchQuery.toLowerCase().trim();
   const matchedProducts = q
@@ -123,7 +143,7 @@ const TopBar = () => {
     <header className="sticky top-0 z-30 h-16 border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-4 sm:px-8 flex items-center justify-between gap-4">
       {/* Page Title & Breadcrumb */}
       <div className="min-w-0">
-        <h1 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+        <h1 className="text-base sm:text-lg font-semibold text-slate-900 truncate">
           {pageTitle}
         </h1>
         <p className="text-xs text-slate-500 hidden lg:block truncate max-w-lg">
@@ -325,7 +345,7 @@ const TopBar = () => {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="flex items-center gap-2 p-1.5 pl-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-500 to-brand-600 text-white flex items-center justify-center font-bold text-xs shadow-xs uppercase">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-brand-500 to-brand-600 text-white flex items-center justify-center font-bold text-xs shadow-xs uppercase">
                 {userProfile?.fullName
                   ? userProfile.fullName.slice(0, 2)
                   : "DS"}

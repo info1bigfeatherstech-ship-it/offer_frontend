@@ -133,7 +133,7 @@ const AddressServiceabilityChecker = ({
       {showBanner && <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 shadow-xs">
                 <Truck className="w-4 h-4" />
               </div>
               <div>
@@ -156,7 +156,7 @@ const AddressServiceabilityChecker = ({
           <Card className="p-4 sm:p-5 border-slate-200/90 shadow-xs space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-indigo-600" />
+                <MapPin className="w-4 h-4 text-brand-600" />
                 <h4 className="text-sm font-bold text-slate-900">
                   1. Customer Delivery Location
                 </h4>
@@ -223,7 +223,7 @@ const AddressServiceabilityChecker = ({
     /* Live Deliverability Pill under Pincode */
   }
               <div className="pt-0.5">
-                {isLoading && <div className="inline-flex items-center gap-1.5 text-xs text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">
+                {isLoading && <div className="inline-flex items-center gap-1.5 text-xs text-brand-600 bg-brand-50 px-2.5 py-1 rounded-lg">
                     <RotateCw className="w-3.5 h-3.5 animate-spin" />
                     <span>Checking courier deliverability for pincode {customerPincode}...</span>
                   </div>}
@@ -242,7 +242,7 @@ const AddressServiceabilityChecker = ({
           <Card className="p-4 sm:p-5 border-slate-200/90 shadow-xs space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <Package className="w-4 h-4 text-indigo-600" />
+                <Package className="w-4 h-4 text-brand-600" />
                 <h4 className="text-sm font-bold text-slate-900">
                   2. Warehouse & Package Specifications
                 </h4>
@@ -327,7 +327,7 @@ const AddressServiceabilityChecker = ({
     type="button"
     onClick={() => handleCheckServiceability()}
     disabled={isLoading || customerPincode.trim().length !== 6}
-    className="w-full mt-2 h-10 gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs"
+    className="w-full mt-2 h-10 gap-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs rounded-xl shadow-xs"
   >
               {isLoading ? <>
                   <RotateCw className="w-4 h-4 animate-spin" />
@@ -350,7 +350,7 @@ const AddressServiceabilityChecker = ({
   }
         <div className="lg:col-span-6 flex flex-col space-y-4">
           {!result && !isLoading && <Card className="flex-1 flex flex-col items-center justify-center p-6 sm:p-8 border-dashed border-2 border-slate-200/90 text-center space-y-4 bg-slate-50/50 min-h-[380px]">
-              <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto shadow-xs">
+              <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto shadow-xs">
                 <Navigation className="w-7 h-7" />
               </div>
               <div>
@@ -374,7 +374,7 @@ const AddressServiceabilityChecker = ({
     key={preset.pincode}
     type="button"
     onClick={() => handleQuickFill(preset)}
-    className="text-xs px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 hover:text-indigo-700 font-medium text-slate-700 transition-all shadow-xs"
+    className="text-xs px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-brand-400 hover:bg-brand-50/50 hover:text-brand-700 font-medium text-slate-700 transition-all shadow-xs"
   >
                       {preset.pincode} ({preset.city})
                     </button>)}
@@ -383,7 +383,7 @@ const AddressServiceabilityChecker = ({
             </Card>}
 
           {isLoading && <Card className="flex-1 flex flex-col items-center justify-center p-6 sm:p-8 border-slate-200 text-center space-y-3 min-h-[380px]">
-              <RotateCw className="w-9 h-9 text-indigo-600 animate-spin mx-auto" />
+              <RotateCw className="w-9 h-9 text-brand-600 animate-spin mx-auto" />
               <h4 className="text-sm font-bold text-slate-800">
                 Checking Deliverability to {customerPincode}...
               </h4>
@@ -446,7 +446,7 @@ const AddressServiceabilityChecker = ({
 
                     <div className="space-y-0.5 sm:border-l sm:border-slate-100 sm:pl-3">
                       <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+                        <Calendar className="w-3.5 h-3.5 text-brand-600" />
                         Expected Arrival
                       </span>
                       <div className="text-lg font-black text-slate-900 tracking-tight">
@@ -477,7 +477,7 @@ const AddressServiceabilityChecker = ({
                   <div className="p-3 bg-slate-50/80 rounded-xl border border-slate-200/80 text-xs">
                     <div className="flex items-center justify-between text-slate-700 font-semibold mb-2">
                       <span className="flex items-center gap-1 text-[11px] text-slate-500">
-                        <MapPin className="w-3.5 h-3.5 text-indigo-600" />
+                        <MapPin className="w-3.5 h-3.5 text-brand-600" />
                         Origin: {selectedWarehouse?.name || warehousePincode}
                       </span>
                       <span className="flex items-center gap-1 text-[11px] text-slate-500">
@@ -493,7 +493,7 @@ const AddressServiceabilityChecker = ({
                       <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-1 bg-emerald-200 -z-0" />
                       
                       <div className="relative z-10 flex flex-col items-center">
-                        <div className="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold shadow-xs">
+                        <div className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center text-[10px] font-bold shadow-xs">
                           1
                         </div>
                         <span className="text-[10px] text-slate-500 mt-1 font-medium">Warehouse</span>
@@ -555,14 +555,14 @@ const AddressServiceabilityChecker = ({
   }
                     {prepaidQuote && <div
     onClick={() => setSelectedQuoteType("prepaid")}
-    className={`relative p-4 rounded-2xl border transition-all cursor-pointer select-none ${selectedQuoteType === "prepaid" ? "bg-indigo-50/40 border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs" : "bg-white border-slate-200 hover:border-slate-300"} ${!prepaidQuote.isDeliverable ? "opacity-60 cursor-not-allowed" : ""}`}
+    className={`relative p-4 rounded-2xl border transition-all cursor-pointer select-none ${selectedQuoteType === "prepaid" ? "bg-brand-50/40 border-brand-500 ring-2 ring-brand-500/20 shadow-xs" : "bg-white border-slate-200 hover:border-slate-300"} ${!prepaidQuote.isDeliverable ? "opacity-60 cursor-not-allowed" : ""}`}
   >
-                        {selectedQuoteType === "prepaid" && <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center">
+                        {selectedQuoteType === "prepaid" && <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center">
                             <Check className="w-3 h-3 stroke-[3]" />
                           </div>}
 
                         <div className="flex items-center gap-2 mb-2">
-                          <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                          <div className="w-7 h-7 rounded-lg bg-brand-100 text-brand-600 flex items-center justify-center">
                             <CreditCard className="w-3.5 h-3.5" />
                           </div>
                           <div>

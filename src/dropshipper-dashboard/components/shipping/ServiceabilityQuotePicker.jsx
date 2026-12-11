@@ -117,7 +117,7 @@ const ServiceabilityQuotePicker = ({
   }
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
             <Truck className="w-4 h-4" />
           </div>
           <div>
@@ -133,7 +133,7 @@ const ServiceabilityQuotePicker = ({
         {showCustomPackageFields && <button
     type="button"
     onClick={() => setShowPackageDetails(!showPackageDetails)}
-    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-indigo-600 px-2.5 py-1 rounded-lg hover:bg-slate-50 border border-slate-200 transition-colors"
+    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-brand-600 px-2.5 py-1 rounded-lg hover:bg-slate-50 border border-slate-200 transition-colors"
   >
             <Sliders className="w-3.5 h-3.5" />
             <span>Package ({pkgWeight}kg)</span>
@@ -207,7 +207,7 @@ const ServiceabilityQuotePicker = ({
                 if (onWarehousePincodeChange) onWarehousePincodeChange(val);
               }}
             >
-              <SelectTrigger className="w-full text-xs h-9 rounded-xl bg-slate-50 border-slate-200 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium">
+              <SelectTrigger className="w-full text-xs h-9 rounded-xl bg-slate-50 border-slate-200 text-slate-800 focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium">
                 <SelectValue placeholder="Select warehouse hub" />
               </SelectTrigger>
               <SelectContent className="bg-white rounded-xl shadow-lg border-slate-200">
@@ -241,7 +241,7 @@ const ServiceabilityQuotePicker = ({
               size="sm"
               onClick={handleCheckServiceability}
               disabled={isLoading || customerPincode.trim().length !== 6}
-              className="h-9 px-4 text-xs font-semibold gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+              className="h-9 px-4 text-xs font-semibold gap-1.5 bg-brand-600 hover:bg-brand-700 text-white shrink-0"
             >
               {isLoading ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <span>Check Rates</span>}
             </Button>
@@ -272,7 +272,7 @@ const ServiceabilityQuotePicker = ({
                 size="sm"
                 onClick={handleCheckServiceability}
                 disabled={isLoading || customerPincode.trim().length !== 6}
-                className="h-9 px-4 text-xs font-semibold gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+                className="h-9 px-4 text-xs font-semibold gap-1.5 bg-brand-600 hover:bg-brand-700 text-white shrink-0"
               >
                 {isLoading ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <span>Check Rates</span>}
               </Button>
@@ -293,7 +293,7 @@ const ServiceabilityQuotePicker = ({
     /* Loading state */
   }
       {isLoading && <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center gap-2.5 text-xs text-slate-600">
-          <RotateCw className="w-4 h-4 animate-spin text-indigo-600" />
+          <RotateCw className="w-4 h-4 animate-spin text-brand-600" />
           <span>Checking courier partner serviceability...</span>
         </div>}
 
@@ -360,7 +360,7 @@ const ServiceabilityQuotePicker = ({
                 </div>
 
                 <div className="flex items-center gap-2.5 p-2.5 bg-white/90 rounded-xl border border-emerald-200/60 shadow-xs">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
                     <Calendar className="w-4 h-4" />
                   </div>
                   <div>

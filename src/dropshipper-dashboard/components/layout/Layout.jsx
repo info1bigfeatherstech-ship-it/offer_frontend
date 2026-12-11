@@ -4,6 +4,7 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { MobileBottomBar } from "./MobileBottomBar";
 import { ToastContainer } from "../common/ToastContainer";
+import { SubscriptionWarningBanner } from "../common/SubscriptionWarningBanner";
 import { ProductDetailModal } from "../products/ProductDetailModal";
 import { OrderDetailDrawer } from "../orders/OrderDetailDrawer";
 import { useStore } from "../../store/useStore";
@@ -43,7 +44,7 @@ const Layout = () => {
     setSelectedOrderForDetail(null);
   }, [setSelectedOrderForDetail]);
   return (
-    <div className="flex h-screen w-full bg-[#F8FAFC]#0B0F19] text-slate-900 overflow-hidden font-sans">
+    <div className="flex h-screen w-full bg-[#F5F7FA] text-slate-900 overflow-hidden font-sans">
       {/* Collapsible Left Sidebar */}
       <Sidebar />
 
@@ -53,8 +54,9 @@ const Layout = () => {
         <TopBar />
 
         {/* Scrollable Content Container */}
-        <main className="flex-1 overflow-y-auto pb-16 md:pb-6 overscroll-contain">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden pb-16 md:pb-6 overscroll-contain">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 min-w-0">
+            <SubscriptionWarningBanner />
             <Outlet />
           </div>
         </main>

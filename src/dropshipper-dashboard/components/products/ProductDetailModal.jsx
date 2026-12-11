@@ -78,7 +78,7 @@ const ProductDetailModal = ({
         {
     /* Pricing & Margin Banner */
   }
-        <div className="bg-gradient-to-br from-indigo-50/80 via-white to-slate-50 p-5 rounded-2xl border border-indigo-100 shadow-soft">
+        <div className="bg-gradient-to-br from-brand-50/80 via-white to-slate-50 p-5 rounded-2xl border border-brand-100 shadow-soft">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center sm:text-left">
             <div>
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">

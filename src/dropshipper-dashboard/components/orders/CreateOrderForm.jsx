@@ -34,6 +34,7 @@ import { ServiceabilityQuotePicker } from "../shipping/ServiceabilityQuotePicker
 import { DEFAULT_WAREHOUSE_PINCODE } from "../../services/serviceabilityService";
 import { ordersService } from "../../services/ordersService";
 import { productsService } from "../../services/productsService";
+import { partnerDashboardService } from "../../services/partnerDashboardService";
 
 const ADDRESS_LINE_FIELD_MIN_LEN = 3;
 const ADDRESS_LINES_COMBINED_MIN_LEN = 10;
@@ -75,11 +76,22 @@ const CreateOrderForm = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchContainerRef = useRef(null);
-  const [customerName, setCustomerName] = useState("");
-  const [customerEmail, setCustomerEmail] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
   const location = useLocation();
   const prefill = location.state || {};
+  const [customerName, setCustomerName] = useState(
+    () => prefill.prefillCustomerName || ""
+  );
+  const [customerEmail, setCustomerEmail] = useState(
+    () => prefill.prefillCustomerEmail || ""
+  );
+  const [customerPhone, setCustomerPhone] = useState(
+    () => prefill.prefillCustomerPhone || ""
+  );
+  const [customerSuggestions, setCustomerSuggestions] = useState([]);
+  const [showCustomerSuggestions, setShowCustomerSuggestions] = useState(false);
+  const [customerSearchLoading, setCustomerSearchLoading] = useState(false);
+  const customerSearchTimerRef = useRef(null);
+  const customerSuggestRef = useRef(null);
   const [addressLine1, setAddressLine1] = useState(
     () => prefill.prefillAddressLine1 || prefill.prefillBuilding || prefill.prefillAddress || ""
   );
@@ -159,13 +171,70 @@ const CreateOrderForm = () => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
         setIsSearchOpen(false);
       }
+      if (customerSuggestRef.current && !customerSuggestRef.current.contains(e.target)) {
+        setShowCustomerSuggestions(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const applySavedCustomer = useCallback((c) => {
+    if (!c) return;
+    setCustomerName(c.fullName || "");
+    setCustomerEmail(c.email || "");
+    setCustomerPhone(c.phone || "");
+    if (c.addressLine1) setAddressLine1(c.addressLine1);
+    if (c.addressLine2) setAddressLine2(c.addressLine2);
+    if (c.landmark) setLandmark(c.landmark);
+    if (c.city) setCity(c.city);
+    if (c.state) setState(c.state);
+    if (c.postalCode) setPostalCode(c.postalCode);
+    if (c.country) setCountry(c.country);
+    setShowCustomerSuggestions(false);
+    setCustomerSuggestions([]);
+    setErrors((prev) => ({
+      ...prev,
+      customerName: void 0,
+      customerEmail: void 0,
+      customerPhone: void 0
+    }));
+    addToast?.({
+      type: "success",
+      title: "Customer loaded",
+      message: "Details prefilled. You can edit any field before placing the order."
+    });
+  }, [addToast]);
+
+  const runCustomerSearch = useCallback((raw) => {
+    const q = String(raw || "").trim();
+    if (customerSearchTimerRef.current) clearTimeout(customerSearchTimerRef.current);
+    if (q.length < 3) {
+      setCustomerSuggestions([]);
+      setShowCustomerSuggestions(false);
+      setCustomerSearchLoading(false);
+      return;
+    }
+    setCustomerSearchLoading(true);
+    customerSearchTimerRef.current = setTimeout(async () => {
+      try {
+        const data = await partnerDashboardService.searchCustomers(q, 8);
+        const list = Array.isArray(data?.customers) ? data.customers : [];
+        setCustomerSuggestions(list);
+        setShowCustomerSuggestions(list.length > 0);
+      } catch {
+        setCustomerSuggestions([]);
+        setShowCustomerSuggestions(false);
+      } finally {
+        setCustomerSearchLoading(false);
+      }
+    }, 350);
+  }, []);
+
   useEffect(() => {
     return () => {
       if (cityLookupTimerRef.current) clearTimeout(cityLookupTimerRef.current);
+      if (customerSearchTimerRef.current) clearTimeout(customerSearchTimerRef.current);
     };
   }, []);
   const lookupStateFromCity = useCallback(async (cityInput) => {
@@ -617,7 +686,7 @@ const CreateOrderForm = () => {
           Status: Pending Approval
         </Badge>
 
-        <h3 className="text-2xl font-bold text-slate-900 mt-4 mb-2">
+        <h3 className="text-xl font-semibold text-slate-900 mt-4 mb-2">
           Your order has been submitted!
         </h3>
 
@@ -692,11 +761,11 @@ const CreateOrderForm = () => {
           <Card className="p-5 sm:p-6 shadow-soft">
             <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center font-bold text-xs">
+                <div className="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center font-bold text-xs">
                   1
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-semibold text-slate-900">
                     Products in Order
                   </h3>
                   <p className="text-xs text-slate-400">
@@ -966,11 +1035,11 @@ const CreateOrderForm = () => {
           <Card className="p-5 sm:p-6 shadow-soft">
             <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center font-bold text-xs">
+                <div className="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center font-bold text-xs">
                   2
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-semibold text-slate-900">
                     Customer Details
                   </h3>
                   <p className="text-xs text-slate-400">
@@ -980,7 +1049,7 @@ const CreateOrderForm = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4" ref={customerSuggestRef}>
               {
     /* Full Name */
   }
@@ -1002,6 +1071,10 @@ const CreateOrderForm = () => {
       if (errors.customerName) {
         setErrors((prev) => ({ ...prev, customerName: void 0 }));
       }
+      runCustomerSearch(e.target.value);
+    }}
+    onFocus={() => {
+      if (customerSuggestions.length) setShowCustomerSuggestions(true);
     }}
     className={errors.customerName ? "border-rose-500" : ""}
   />
@@ -1020,6 +1093,7 @@ const CreateOrderForm = () => {
                   <Input
     type="email"
     placeholder="name@example.com"
+    autoComplete="off"
     value={customerEmail}
     onChange={(e) => {
       const val = e.target.value;
@@ -1027,6 +1101,10 @@ const CreateOrderForm = () => {
       if (errors.customerEmail && EMAIL_REGEX.test(val.trim())) {
         setErrors((prev) => ({ ...prev, customerEmail: void 0 }));
       }
+      runCustomerSearch(val);
+    }}
+    onFocus={() => {
+      if (customerSuggestions.length) setShowCustomerSuggestions(true);
     }}
     onBlur={() => {
       const val = customerEmail.trim();
@@ -1041,6 +1119,34 @@ const CreateOrderForm = () => {
   />
                 </FormControl>
                 {errors.customerEmail && <FormMessage>{errors.customerEmail}</FormMessage>}
+                {showCustomerSuggestions && customerSuggestions.length > 0 ? (
+                  <div className="relative z-20 mt-1">
+                    <div className="absolute left-0 right-0 top-0 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+                      {customerSearchLoading ? (
+                        <p className="px-3 py-2 text-xs text-slate-500">Searching…</p>
+                      ) : null}
+                      {customerSuggestions.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-slate-50"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => applySavedCustomer(c)}
+                        >
+                          <span className="text-sm font-medium text-slate-900">{c.fullName}</span>
+                          <span className="text-[11px] text-slate-500">
+                            {c.phone}
+                            {c.email ? ` · ${c.email}` : ""}
+                            {c.city ? ` · ${c.city}` : ""}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Type phone or email to suggest your saved customers.
+                </p>
               </FormItem>
 
               {
@@ -1083,6 +1189,10 @@ const CreateOrderForm = () => {
       if (errors.customerPhone && digits.length === 10 && /^[6-9]/.test(digits)) {
         setErrors((prev) => ({ ...prev, customerPhone: void 0 }));
       }
+      runCustomerSearch(digits);
+    }}
+    onFocus={() => {
+      if (customerSuggestions.length) setShowCustomerSuggestions(true);
     }}
     onBlur={() => {
       const digits = customerPhone.replace(/[^\d]/g, "");
@@ -1109,11 +1219,11 @@ const CreateOrderForm = () => {
   }
           <Card className="p-5 sm:p-6 shadow-soft">
             <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-slate-100">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center font-bold text-xs">
                 3
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900">
                   Shipping Destination
                 </h3>
                 <p className="text-xs text-slate-400">
@@ -1302,11 +1412,11 @@ const CreateOrderForm = () => {
   }
           <Card className="p-5 sm:p-6 shadow-soft">
             <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-slate-100">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center font-bold text-xs">
                 4
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900">
                   Fulfillment Notes (Optional)
                 </h3>
                 <p className="text-xs text-slate-400">
@@ -1330,7 +1440,7 @@ const CreateOrderForm = () => {
   }
         <div className="lg:col-span-1 lg:sticky lg:top-24 space-y-4">
           <Card className="p-5 shadow-soft">
-            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4 pb-3 border-b border-slate-100">
+            <h3 className="text-sm font-semibold text-slate-900 uppercase tracking-wider mb-4 pb-3 border-b border-slate-100">
               Live Order Summary
             </h3>
 
@@ -1372,7 +1482,7 @@ const CreateOrderForm = () => {
                       <span>Shipping Service:</span>
                       {selectedShippingQuote && <Badge
     variant="outline"
-    className={`text-[9px] uppercase font-bold py-0 px-1.5 ${selectedShippingPaymentMode === "cod" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-indigo-50 text-indigo-700 border-indigo-200"}`}
+    className={`text-[9px] uppercase font-bold py-0 px-1.5 ${selectedShippingPaymentMode === "cod" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-brand-50 text-brand-700 border-brand-200"}`}
   >
                           {selectedShippingPaymentMode === "cod" ? "COD" : "Prepaid"}
                         </Badge>}
@@ -1421,7 +1531,7 @@ const CreateOrderForm = () => {
                     <span className="font-semibold text-emerald-800">
                       Est. Retail Margin:
                     </span>
-                    <span className="font-extrabold text-emerald-600">
+                    <span className="font-semibold text-emerald-600">
                       +{formatCurrency(estimatedProfit)}
                     </span>
                   </div>

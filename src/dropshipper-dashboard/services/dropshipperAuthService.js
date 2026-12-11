@@ -41,7 +41,11 @@ const dropshipperAuthService = {
           settings: {
             channel: "dropship",
             subscriptionAmountInr: 800,
+            subscriptionDurationMonths: 12,
             subscriptionYears: 1,
+            subscriptionDurationLabel: "1 year",
+            minOrdersPerMonth: 0,
+            expiryWarningDays: 0,
             registrationOpen: true
           },
           isFallback: true
@@ -176,6 +180,27 @@ const dropshipperAuthService = {
    */
   async me() {
     const res = await apiFetch("/api/dropshipper/auth/me");
+    return parseJson(res);
+  },
+  /** GET /auth/renew/quote — allowed when subscription is expired */
+  async renewQuote() {
+    const res = await apiFetch("/api/dropshipper/auth/renew/quote");
+    return parseJson(res);
+  },
+  /** POST /auth/renew/create-payment */
+  async renewCreatePayment() {
+    const res = await apiFetch("/api/dropshipper/auth/renew/create-payment", {
+      method: "POST",
+      body: "{}",
+    });
+    return parseJson(res);
+  },
+  /** POST /auth/renew/verify-payment */
+  async renewVerifyPayment(body) {
+    const res = await apiFetch("/api/dropshipper/auth/renew/verify-payment", {
+      method: "POST",
+      body: JSON.stringify(body || {}),
+    });
     return parseJson(res);
   },
   /**

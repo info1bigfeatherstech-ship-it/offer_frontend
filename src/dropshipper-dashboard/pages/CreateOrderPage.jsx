@@ -19,7 +19,7 @@ const CreateOrderPage = () => {
             <span>Back to All Orders</span>
           </button>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-xl sm:text-[1.35rem] font-semibold tracking-tight text-slate-900">
               Create New Order
             </h2>
             <Badge variant="secondary" className="font-semibold text-brand-700 bg-brand-50 border-brand-200">

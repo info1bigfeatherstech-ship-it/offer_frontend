@@ -8,6 +8,7 @@ import { formatCurrency, calculateMargin } from "../utils/formatters";
 import {
   downloadProductImage,
   downloadProductPDF,
+  downloadProductPhotoPDF,
   downloadProductCSV,
   downloadProductJSON,
   downloadProductText,
@@ -50,9 +51,13 @@ import {
   MessageCircle,
   Loader2
 } from "lucide-react";
-import { shareProductToWhatsApp } from "../utils/whatsappShare";
+import {
+  shareProductToWhatsApp,
+  countDropshipVariants
+} from "../utils/whatsappShare";
 import { buildLogisticsRows } from "../utils/shippingWeight";
 import { ServiceabilityCheckerModal } from "../components/shipping/ServiceabilityCheckerModal";
+import { WhatsAppShareVariantModal } from "../components/products/WhatsAppShareVariantModal";
 const ProductDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -103,12 +108,37 @@ const ProductDetailPage = () => {
   }, [id, storeProductKey]);
   const product = fetchedProduct || storeProduct;
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [selectedVariantKey, setSelectedVariantKey] = useState("");
   const [calculatorQty, setCalculatorQty] = useState(1);
   const [copiedSku, setCopiedSku] = useState(false);
   const [isDownloadingImage, setIsDownloadingImage] = useState(false);
   const [isDownloadingAllImages, setIsDownloadingAllImages] = useState(false);
   const [isSharingWhatsApp, setIsSharingWhatsApp] = useState(false);
+  const [whatsAppShareProgress, setWhatsAppShareProgress] = useState(null);
+  const [showWhatsAppShareModal, setShowWhatsAppShareModal] = useState(false);
   const [showServiceabilityModal, setShowServiceabilityModal] = useState(false);
+
+  // Keep variant selection in sync when catalog detail loads / changes
+  useEffect(() => {
+    if (!product) return;
+    const list = Array.isArray(product.variants)
+      ? product.variants.filter((v) => Number(v?.dropshipPrice) > 0)
+      : [];
+    if (!list.length) {
+      setSelectedVariantKey("");
+      return;
+    }
+    setSelectedVariantKey((prev) => {
+      const stillValid = list.some(
+        (v) => String(v.id || v.productCode || v.sku) === String(prev)
+      );
+      if (stillValid) return prev;
+      const first = list[0];
+      return String(first.id || first.productCode || first.sku || "");
+    });
+    setSelectedImageIndex(0);
+  }, [product?.id, product?.slug, product?.variantCount, product?.variants?.length]);
+
   if (loadingProduct) {
     return <div className="py-24 text-center max-w-md mx-auto">
         <div className="w-10 h-10 border-3 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
@@ -131,29 +161,78 @@ const ProductDetailPage = () => {
         </Button>
       </div>;
   }
+  const dropshipVariants = Array.isArray(product.variants)
+    ? product.variants.filter((v) => Number(v?.dropshipPrice) > 0)
+    : [];
+  const selectedVariant =
+    dropshipVariants.find(
+      (v) => String(v.id || v.productCode || v.sku) === String(selectedVariantKey)
+    ) ||
+    dropshipVariants[0] ||
+    null;
+
+  // Active view = selected dropship variant (SKU / price / images / stock)
+  const view = selectedVariant
+    ? {
+        ...product,
+        sku: selectedVariant.sku || product.sku,
+        productCode: selectedVariant.productCode || product.productCode,
+        name: selectedVariant.title || product.name,
+        title: selectedVariant.title || product.title || product.name,
+        description: selectedVariant.description || product.description,
+        dropshipPrice: selectedVariant.dropshipPrice,
+        suggestedRetailPrice:
+          selectedVariant.suggestedRetailPrice || product.suggestedRetailPrice,
+        images:
+          selectedVariant.images?.length > 0
+            ? selectedVariant.images
+            : product.images,
+        thumbnail: selectedVariant.thumbnail || product.thumbnail,
+        stock: selectedVariant.stock ?? product.stock,
+        stockStatus: selectedVariant.stockStatus || product.stockStatus,
+        attributes:
+          selectedVariant.attributes?.length > 0
+            ? selectedVariant.attributes
+            : product.attributes,
+        specs: {
+          ...(product.specs || {}),
+          ...(selectedVariant.specs || {})
+        }
+      }
+    : product;
+
   const { profit, percentage } = calculateMargin(
-    product.dropshipPrice,
-    product.suggestedRetailPrice
+    view.dropshipPrice,
+    view.suggestedRetailPrice
   );
-  const logisticsRows = buildLogisticsRows(product.specs);
-  const images = product.images && product.images.length > 0 ? product.images : [product.thumbnail];
-  const activeImage = images[selectedImageIndex] || product.thumbnail;
-  const totalDropshipCost = +(product.dropshipPrice * calculatorQty).toFixed(2);
-  const totalSuggestedRevenue = +(product.suggestedRetailPrice * calculatorQty).toFixed(2);
+  const logisticsRows = buildLogisticsRows(view.specs);
+  // Strict gallery for the selected SKU only — drop blanks / non-strings
+  const images = (
+    view.images && view.images.length > 0 ? view.images : [view.thumbnail]
+  ).filter((u) => typeof u === "string" && u.trim());
+  const activeImage = images[selectedImageIndex] || images[0] || view.thumbnail;
+  const totalDropshipCost = +(view.dropshipPrice * calculatorQty).toFixed(2);
+  const totalSuggestedRevenue = +(view.suggestedRetailPrice * calculatorQty).toFixed(2);
   const totalEstimatedProfit = +(totalSuggestedRevenue - totalDropshipCost).toFixed(2);
   const handleCreateOrderClick = () => {
-    setSelectedProductForCreate(product);
+    setSelectedProductForCreate(view);
     navigate("/dropshipper/orders/create");
   };
   const handleCopySku = () => {
-    navigator.clipboard.writeText(product.sku);
+    navigator.clipboard.writeText(view.sku);
     setCopiedSku(true);
     addToast({
       type: "info",
       title: "SKU Copied",
-      message: `${product.sku} copied to clipboard.`
+      message: `${view.sku} copied to clipboard.`
     });
     setTimeout(() => setCopiedSku(false), 2e3);
+  };
+  const handleSelectVariant = (variant) => {
+    const key = String(variant?.id || variant?.productCode || variant?.sku || "");
+    if (!key) return;
+    setSelectedVariantKey(key);
+    setSelectedImageIndex(0);
   };
   const handleShareLink = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -163,19 +242,28 @@ const ProductDetailPage = () => {
       message: "Product URL copied to clipboard."
     });
   };
-  const handleShareWhatsApp = async () => {
+  const runWhatsAppShare = async (mode, shareOpts = {}) => {
     if (isSharingWhatsApp || !product) return;
     setIsSharingWhatsApp(true);
+    setWhatsAppShareProgress(null);
     try {
       addToast({
         type: "info",
         title: "Preparing WhatsApp Share",
-        message: "Loading catalog photos & details from API..."
+        message:
+          mode === "all"
+            ? "Each SKU opens as its own message — tap Continue between variants."
+            : "Loading selected variant photos & details..."
       });
       const enriched = await productsService.enrichProductForExport(product);
       await shareProductToWhatsApp(enriched, {
-        onToast: (toast) => addToast(toast)
+        mode,
+        selectedVariantKey,
+        onToast: (toast) => addToast(toast),
+        onProgress: (p) => setWhatsAppShareProgress(p),
+        waitForContinue: shareOpts.waitForContinue
       });
+      setShowWhatsAppShareModal(false);
     } catch (err) {
       addToast({
         type: "error",
@@ -184,7 +272,17 @@ const ProductDetailPage = () => {
       });
     } finally {
       setIsSharingWhatsApp(false);
+      setWhatsAppShareProgress(null);
     }
+  };
+
+  const handleShareWhatsApp = () => {
+    if (isSharingWhatsApp || !product) return;
+    if (countDropshipVariants(product) > 1) {
+      setShowWhatsAppShareModal(true);
+      return;
+    }
+    runWhatsAppShare("selected");
   };
   const handleDownloadActiveImage = async () => {
     setIsDownloadingImage(true);
@@ -255,13 +353,26 @@ const ProductDetailPage = () => {
         title: "Generating Catalogue PDF",
         message: "Loading full catalog images & specs from API..."
       });
-      const enriched = await productsService.enrichProductForExport(product);
+      const visibleImages = (images || []).filter(
+        (u) => typeof u === "string" && u.trim()
+      );
+      const enriched = await productsService.enrichProductForExport({
+        ...product,
+        images: visibleImages.length ? visibleImages : product.images,
+        thumbnail: activeImage || product.thumbnail
+      });
       const ok = await downloadProductPDF(enriched, { includePrice: false });
       if (ok) {
+        const variantN = Array.isArray(enriched.variants)
+          ? enriched.variants.filter((v) => Number(v?.dropshipPrice) > 0).length
+          : 0;
         addToast({
           type: "success",
           title: "PDF Catalogue Downloaded",
-          message: `${enriched.sku || product.sku}_Catalogue.pdf generated.`
+          message:
+            variantN > 1
+              ? `Catalogue saved with ${variantN} variants.`
+              : `${enriched.sku || product.sku}_Catalogue.pdf generated.`
         });
       } else {
         addToast({
@@ -275,6 +386,49 @@ const ProductDetailPage = () => {
         type: "error",
         title: "PDF Export Failed",
         message: "Could not generate product PDF document."
+      });
+    }
+  };
+  const handleDownloadPhotoPDF = async () => {
+    try {
+      addToast({
+        type: "info",
+        title: "Generating Photo Catalogue",
+        message: "Loading product images from catalog API..."
+      });
+      const visibleImages = (images || []).filter(
+        (u) => typeof u === "string" && u.trim()
+      );
+      const enriched = await productsService.enrichProductForExport({
+        ...product,
+        images: visibleImages.length ? visibleImages : product.images,
+        thumbnail: activeImage || product.thumbnail
+      });
+      const ok = await downloadProductPhotoPDF(enriched);
+      if (ok) {
+        const variantN = Array.isArray(enriched.variants)
+          ? enriched.variants.filter((v) => Number(v?.dropshipPrice) > 0).length
+          : 0;
+        addToast({
+          type: "success",
+          title: "Photo Catalogue Downloaded",
+          message:
+            variantN > 1
+              ? `Photo catalogue saved with ${variantN} variants.`
+              : `${enriched.sku || product.sku}_Photo_Catalogue.pdf generated.`
+        });
+      } else {
+        addToast({
+          type: "error",
+          title: "Photo PDF Failed",
+          message: "Could not generate photo catalogue PDF."
+        });
+      }
+    } catch {
+      addToast({
+        type: "error",
+        title: "Photo PDF Failed",
+        message: "Could not generate photo catalogue PDF."
       });
     }
   };
@@ -407,6 +561,17 @@ const ProductDetailPage = () => {
                 </Badge>
               </DropdownMenuItem>
 
+              <DropdownMenuItem onClick={handleDownloadPhotoPDF} className="cursor-pointer gap-2 py-2">
+                <Images className="w-4 h-4 text-amber-600 shrink-0" />
+                <div className="flex flex-col flex-1">
+                  <span className="font-semibold text-xs text-slate-800">Photo Catalogue PDF</span>
+                  <span className="text-[10px] text-slate-400">Name, product code & images only</span>
+                </div>
+                <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-200 bg-amber-50/50">
+                  PDF
+                </Badge>
+              </DropdownMenuItem>
+
               <DropdownMenuItem onClick={handleDownloadCSV} className="cursor-pointer gap-2 py-2">
                 <Table className="w-4 h-4 text-emerald-600 shrink-0" />
                 <div className="flex flex-col flex-1">
@@ -454,7 +619,7 @@ const ProductDetailPage = () => {
               </DropdownMenuItem>
 
               <DropdownMenuItem onClick={handleDownloadAllImages} className="cursor-pointer gap-2 py-2">
-                <Images className="w-4 h-4 text-indigo-600 shrink-0" />
+                <Images className="w-4 h-4 text-brand-600 shrink-0" />
                 <div className="flex flex-col flex-1">
                   <span className="font-semibold text-xs text-slate-800">Download All {images.length} Photos</span>
                   <span className="text-[10px] text-slate-400">Batch download gallery photos</span>
@@ -497,7 +662,7 @@ const ProductDetailPage = () => {
                     Share to WhatsApp
                   </span>
                   <span className="text-[10px] text-slate-400">
-                    Photos + specs (like catalog card)
+                    This variant or all SKUs · photos + specs
                   </span>
                 </div>
               </DropdownMenuItem>
@@ -530,14 +695,14 @@ const ProductDetailPage = () => {
                 <span className="text-emerald-700">Copied</span>
               </> : <>
                 <Copy className="w-3.5 h-3.5 mr-1.5 text-slate-400" />
-                <span>{product.sku}</span>
+                <span>{view.sku}</span>
               </>}
           </Button>
 
           <Button
     size="sm"
     onClick={handleCreateOrderClick}
-    disabled={product.stockStatus === "out_of_stock"}
+    disabled={view.stockStatus === "out_of_stock"}
     className="rounded-xl text-xs font-semibold shadow-soft h-9"
   >
             <ShoppingBag className="w-3.5 h-3.5 mr-1.5" />
@@ -561,7 +726,7 @@ const ProductDetailPage = () => {
             <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-50 border border-slate-200/80 group">
               <img
                 src={activeImage}
-                alt={product.name}
+                alt={view.name}
                 className="w-full h-full object-contain transition-transform duration-700 group-hover:scale-[1.02]"
                 onError={(e) => {
                   e.target.style.display = "none";
@@ -582,7 +747,7 @@ const ProductDetailPage = () => {
               </div>
 
               <div className="absolute top-4 right-4">
-                <StockBadge status={product.stockStatus} count={product.stock} />
+                <StockBadge status={view.stockStatus} count={view.stock} />
               </div>
 
               {
@@ -760,6 +925,28 @@ const ProductDetailPage = () => {
                 </div>
               </div>
 
+              <div
+    onClick={handleDownloadPhotoPDF}
+    className="flex items-start gap-3.5 p-3.5 rounded-xl border border-slate-200 hover:border-amber-500/80 bg-white hover:bg-amber-50/20 transition-all cursor-pointer group shadow-xs hover:shadow-soft"
+  >
+                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Images className="w-5 h-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-1 mb-0.5">
+                    <span className="text-xs font-bold text-slate-900 group-hover:text-amber-700 truncate">
+                      Photo Catalogue PDF
+                    </span>
+                    <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-200 bg-amber-50/60 px-1.5 py-0">
+                      PDF
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-slate-500 line-clamp-2">
+                    Name, product code and all product images only — no specs or prices
+                  </p>
+                </div>
+              </div>
+
               {
     /* CSV Spreadsheet */
   }
@@ -790,17 +977,17 @@ const ProductDetailPage = () => {
   }
               <div
     onClick={handleDownloadActiveImage}
-    className="flex items-start gap-3.5 p-3.5 rounded-xl border border-slate-200 hover:border-indigo-500/80 bg-white hover:bg-indigo-50/20 transition-all cursor-pointer group shadow-xs hover:shadow-soft"
+    className="flex items-start gap-3.5 p-3.5 rounded-xl border border-slate-200 hover:border-brand-500/80 bg-white hover:bg-brand-50/20 transition-all cursor-pointer group shadow-xs hover:shadow-soft"
   >
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  {isDownloadingImage ? <div className="w-5 h-5 border-2 border-indigo-400 border-t-indigo-600 rounded-full animate-spin" /> : <Download className="w-5 h-5" />}
+                <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  {isDownloadingImage ? <div className="w-5 h-5 border-2 border-brand-400 border-t-brand-600 rounded-full animate-spin" /> : <Download className="w-5 h-5" />}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1 mb-0.5">
-                    <span className="text-xs font-bold text-slate-900 group-hover:text-indigo-600 truncate">
+                    <span className="text-xs font-bold text-slate-900 group-hover:text-brand-600 truncate">
                       Current Product Photo
                     </span>
-                    <Badge variant="outline" className="text-[10px] text-indigo-600 border-indigo-200 bg-indigo-50/60 px-1.5 py-0">
+                    <Badge variant="outline" className="text-[10px] text-brand-600 border-brand-200 bg-brand-50/60 px-1.5 py-0">
                       JPG
                     </Badge>
                   </div>
@@ -849,7 +1036,7 @@ const ProductDetailPage = () => {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="font-mono text-xs font-bold text-slate-400">
-                  {product.sku}
+                  {view.sku}
                 </span>
                 <div className="flex items-center gap-1 text-xs font-semibold text-amber-500 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
                   <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
@@ -858,22 +1045,83 @@ const ProductDetailPage = () => {
                 </div>
               </div>
 
-              <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight leading-snug">
-                {product.name}
+              <h1 className="text-xl sm:text-[1.35rem] font-semibold text-slate-900 tracking-tight leading-snug">
+                {view.name}
               </h1>
+              {product.name && view.name !== product.name ? (
+                <p className="text-xs text-slate-500 mt-1">{product.name}</p>
+              ) : null}
             </div>
+
+            {dropshipVariants.length > 1 ? (
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  Dropship variants ({dropshipVariants.length})
+                </p>
+                <div className="flex flex-col gap-2">
+                  {dropshipVariants.map((variant) => {
+                    const key = String(variant.id || variant.productCode || variant.sku || "");
+                    const isActive = key === String(selectedVariantKey);
+                    const labelBits = [];
+                    if (variant.sku) labelBits.push(variant.sku);
+                    else if (variant.productCode) labelBits.push(variant.productCode);
+                    if (variant.title && variant.title !== product.name) {
+                      labelBits.push(variant.title);
+                    }
+                    const attrLabel = (variant.attributes || [])
+                      .slice(0, 2)
+                      .map((a) => a.value)
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
+                      <button
+                        type="button"
+                        key={key}
+                        onClick={() => handleSelectVariant(variant)}
+                        className={`w-full text-left px-3.5 py-3 rounded-xl border transition-all ${
+                          isActive
+                            ? "border-brand-500 bg-brand-50/70 ring-1 ring-brand-500/30"
+                            : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-900 truncate">
+                              {labelBits[0] || "Variant"}
+                            </p>
+                            {attrLabel ? (
+                              <p className="text-[11px] text-slate-500 mt-0.5 truncate">{attrLabel}</p>
+                            ) : labelBits[1] ? (
+                              <p className="text-[11px] text-slate-500 mt-0.5 truncate">{labelBits[1]}</p>
+                            ) : null}
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="text-xs font-bold text-brand-600">
+                              {formatCurrency(variant.dropshipPrice)}
+                            </p>
+                            <p className="text-[10px] text-slate-400 capitalize">
+                              {String(variant.stockStatus || "").replace(/_/g, " ") || "—"}
+                            </p>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
 
             {
     /* Wholesale Pricing & Margin Banner */
   }
-            <div className="bg-gradient-to-br from-indigo-50/90 via-white to-slate-50 p-5 rounded-2xl border border-indigo-100 shadow-soft space-y-4">
-              <div className="grid grid-cols-2 gap-4 pb-4 border-b border-indigo-100/80">
+            <div className="bg-gradient-to-br from-brand-50/90 via-white to-slate-50 p-5 rounded-2xl border border-brand-100 shadow-soft space-y-4">
+              <div className="grid grid-cols-2 gap-4 pb-4 border-b border-brand-100/80">
                 <div>
                   <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                     Wholesale Dropship
                   </span>
                   <p className="text-3xl font-black text-brand-600 mt-0.5">
-                    {formatCurrency(product.dropshipPrice)}
+                    {formatCurrency(view.dropshipPrice)}
                   </p>
                   <span className="text-[11px] text-slate-500">Locked Supplier Cost</span>
                 </div>
@@ -883,7 +1131,7 @@ const ProductDetailPage = () => {
                     Suggested MSRP
                   </span>
                   <p className="text-3xl font-bold text-slate-800 mt-0.5">
-                    {formatCurrency(product.suggestedRetailPrice)}
+                    {formatCurrency(view.suggestedRetailPrice)}
                   </p>
                   <span className="text-[11px] text-slate-500">Recommended Retail</span>
                 </div>
@@ -990,9 +1238,9 @@ const ProductDetailPage = () => {
     type="button"
     variant="outline"
     onClick={() => setShowServiceabilityModal(true)}
-    className="w-full py-2.5 h-auto rounded-xl text-xs font-semibold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100/70 transition-colors"
+    className="w-full py-2.5 h-auto rounded-xl text-xs font-semibold border-brand-200 text-brand-700 bg-brand-50/50 hover:bg-brand-100/70 transition-colors"
   >
-                <Truck className="w-3.5 h-3.5 mr-2 text-indigo-600" />
+                <Truck className="w-3.5 h-3.5 mr-2 text-brand-600" />
                 <span>Check Delivery & Shipping Quotes</span>
               </Button>
 
@@ -1030,6 +1278,17 @@ const ProductDetailPage = () => {
                       <span className="text-[10px] text-slate-400">Complete branded datasheet</span>
                     </div>
                     <Badge variant="outline" className="text-[10px] text-brand-600 border-brand-200 bg-brand-50/50">
+                      PDF
+                    </Badge>
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem onClick={handleDownloadPhotoPDF} className="cursor-pointer gap-2 py-2">
+                    <Images className="w-4 h-4 text-amber-600 shrink-0" />
+                    <div className="flex flex-col flex-1">
+                      <span className="font-semibold text-xs text-slate-800">Photo Catalogue PDF</span>
+                      <span className="text-[10px] text-slate-400">Name, product code & images only</span>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-200 bg-amber-50/50">
                       PDF
                     </Badge>
                   </DropdownMenuItem>
@@ -1140,6 +1399,15 @@ const ProductDetailPage = () => {
     defaultWeightKg={product.specs?.weight?.toLowerCase().endsWith("kg") ? parseFloat(product.specs.weight) || 0.5 : product.specs?.weight?.toLowerCase().endsWith("g") ? (parseFloat(product.specs.weight) || 500) / 1e3 : 0.5}
     defaultOrderAmount={product.dropshipPrice}
   />
+      <WhatsAppShareVariantModal
+        isOpen={showWhatsAppShareModal}
+        onClose={() => !isSharingWhatsApp && setShowWhatsAppShareModal(false)}
+        product={product}
+        selectedVariantKey={selectedVariantKey}
+        isSharing={isSharingWhatsApp}
+        progress={whatsAppShareProgress}
+        onConfirm={runWhatsAppShare}
+      />
     </div>;
 };
 var stdin_default = ProductDetailPage;

@@ -1503,23 +1503,23 @@ const OrderTab = () => {
                   <td className="px-4 py-4 text-slate-900 font-medium">
                     <div>{order.orderIdDisplay || order.orderId}</div>
                     {isDropshipOrders &&
-                    (order.dropshipper?.displayName ||
-                      order.dropshipper?.businessName ||
-                      order.dropshipper?.fullName) ? (
+                    (order.dropshipper?.fullName ||
+                      order.dropshipper?.displayName ||
+                      order.dropshipper?.businessName) ? (
                       <p
                         className="mt-1 text-[10px] font-semibold text-amber-800 truncate max-w-[14rem]"
                         title={
                           order.dropshipper?.email
-                            ? `${order.dropshipper.displayName || order.dropshipper.businessName || order.dropshipper.fullName} · ${order.dropshipper.email}`
-                            : order.dropshipper?.displayName ||
-                              order.dropshipper?.businessName ||
-                              order.dropshipper?.fullName
+                            ? `${order.dropshipper.fullName || order.dropshipper.displayName || order.dropshipper.businessName} · ${order.dropshipper.email}`
+                            : order.dropshipper?.fullName ||
+                              order.dropshipper?.displayName ||
+                              order.dropshipper?.businessName
                         }
                       >
                         DS:{" "}
-                        {order.dropshipper.displayName ||
-                          order.dropshipper.businessName ||
-                          order.dropshipper.fullName}
+                        {order.dropshipper.fullName ||
+                          order.dropshipper.displayName ||
+                          order.dropshipper.businessName}
                         {order.dropshipMeta?.ref ? (
                           <span className="font-medium text-amber-700/80">
                             {" "}
@@ -1649,14 +1649,14 @@ const OrderTab = () => {
                       {order.orderIdDisplay || order.orderId}
                     </p>
                     {isDropshipOrders &&
-                    (order.dropshipper?.displayName ||
-                      order.dropshipper?.businessName ||
-                      order.dropshipper?.fullName) ? (
+                    (order.dropshipper?.fullName ||
+                      order.dropshipper?.displayName ||
+                      order.dropshipper?.businessName) ? (
                       <p className="mt-1 text-[10px] font-semibold text-amber-800 truncate">
                         DS:{" "}
-                        {order.dropshipper.displayName ||
-                          order.dropshipper.businessName ||
-                          order.dropshipper.fullName}
+                        {order.dropshipper.fullName ||
+                          order.dropshipper.displayName ||
+                          order.dropshipper.businessName}
                       </p>
                     ) : null}
                     <span
