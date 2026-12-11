@@ -1,21 +1,30 @@
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import { USER_ACCESS_TOKEN_KEY } from '../../../SERVICES/axiosInstance';
+import { createApi } from '@reduxjs/toolkit/query/react';
+import axiosInstance, { AUTH_CONTEXT_USER } from '../../../SERVICES/axiosInstance';
+
+const axiosBaseQuery = () => async (arg) => {
+  const { url, method = 'GET', body, params } = typeof arg === 'string' ? { url: arg } : (arg || {});
+  try {
+    const result = await axiosInstance({
+      url,
+      method,
+      data: body,
+      params,
+      authContext: AUTH_CONTEXT_USER,
+    });
+    return { data: result.data };
+  } catch (axiosError) {
+    return {
+      error: {
+        status: axiosError.response?.status,
+        data: axiosError.response?.data || axiosError.message,
+      },
+    };
+  }
+};
 
 export const notificationsApi = createApi({
   reducerPath: 'notificationsApi',
-  baseQuery: fetchBaseQuery({
-    baseUrl: import.meta.env.VITE_BACKEND_BASE_URL || 'https://api.offerwalebaba.com/api',
-    prepareHeaders: (headers, { getState }) => {
-      const token =
-        getState()?.auth?.accessToken ||
-        (typeof localStorage !== 'undefined' ? localStorage.getItem(USER_ACCESS_TOKEN_KEY) : null);
-      if (token) {
-        headers.set('authorization', `Bearer ${token}`);
-      }
-      headers.set('Accept', 'application/json');
-      return headers;
-    }
-  }),
+  baseQuery: axiosBaseQuery(),
   tagTypes: ['NotificationCount', 'Notifications'],
   endpoints: (builder) => ({
     getUnreadNotificationCount: builder.query({

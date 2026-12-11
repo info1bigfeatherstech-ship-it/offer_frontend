@@ -121,11 +121,11 @@ export default function OutOfStockInquiryForm({ productId, variantId, disabled }
             <Bell className="w-4 h-4" strokeWidth={2.25} />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-900 leading-snug">
+            <p className="text-[15px] font-semibold text-slate-900 leading-snug capitalize">
               Want this when it&apos;s back?
             </p>
-            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-              Enter your email and mobile — we&apos;ll email you as soon as it&apos;s available
+            <p className="text-[12px] text-slate-600 mt-1 leading-relaxed">
+              Enter your email and mobile, We&apos;ll email you as soon as it&apos;s available
               again.
             </p>
           </div>
@@ -135,7 +135,7 @@ export default function OutOfStockInquiryForm({ productId, variantId, disabled }
           <div>
             <label
               htmlFor="oos-inquiry-email"
-              className="block text-[11px] font-semibold text-slate-600 mb-1"
+              className="block text-[12px] font-semibold text-slate-600 mb-1"
             >
               Email <span className="text-red-500">*</span>
             </label>
@@ -176,7 +176,7 @@ export default function OutOfStockInquiryForm({ productId, variantId, disabled }
           <div>
             <label
               htmlFor="oos-inquiry-phone"
-              className="block text-[11px] font-semibold text-slate-600 mb-1"
+              className="block text-[12px] font-semibold text-slate-600 mb-1"
             >
               Mobile <span className="text-red-500">*</span>
             </label>
@@ -220,7 +220,7 @@ export default function OutOfStockInquiryForm({ productId, variantId, disabled }
             {fieldError.message}
           </p>
         ) : (
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-slate-500 ">
             Restock alert goes to your email. We also use your details for website
             notifications if you have an account — no spam.
           </p>

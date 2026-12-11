@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     User, Package, Heart, MapPin, LogOut,
-    ChevronRight, LifeBuoy, ShoppingCart, ChevronDown
+    ChevronRight, LifeBuoy, ShoppingCart, ChevronDown,
+    Award, Wallet
 } from 'lucide-react';
 
 // Sub-page imports
@@ -13,53 +14,99 @@ import UserWishlist from './UserSubPages/UserWishlist';
 import UserAddress from './UserSubPages/UserAddress';
 import UserTicket from './UserSubPages/UserTicket';
 import UserCart from './UserSubPages/UserCart';
+import UserLoyaltyBadges from './UserSubPages/UserLoyaltyBadges';
+import UserWallet from './UserSubPages/UserWallet';
 
 import { logoutUser } from '../../components/REDUX_FEATURES/REDUX_SLICES/authSlice';
 
+/** Old money tabs → unified Wallet (keep URLs working, no broken bookmarks). */
+const WALLET_URL_ALIASES = {
+    wallet: 'overview',
+    points: 'loyalty',
+    loyaltypoints: 'loyalty',
+    creditpoints: 'credit',
+    referral: 'refer',
+};
+
+const resolveDashboardTab = (urlTab) => {
+    if (!urlTab) return { tabId: null, walletSection: 'overview' };
+    if (Object.prototype.hasOwnProperty.call(WALLET_URL_ALIASES, urlTab)) {
+        return { tabId: 'wallet', walletSection: WALLET_URL_ALIASES[urlTab] };
+    }
+    return { tabId: urlTab, walletSection: 'overview' };
+};
+
 const UserDashboard = () => {
     const { activeTab: urlTab } = useParams();
-    //  console.log('🟢 UserDashboard - URL param:', urlTab);
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { user } = useSelector((state) => state.auth);
-    //  console.log('🟢 UserDashboard - user:', user);
-    
-    // Initialize state from URL, but allow it to be null
-    const [openTab, setOpenTab] = useState(urlTab || null);
-    //   console.log('🟢 UserDashboard - openTab state:', openTab);
-    const activeTabRef = useRef(null);
-//     useEffect(() => {
-//   setOpenTab(urlTab || null);
-// }, [urlTab]);
 
-    const menuItems = [
-        { id: 'userprofile',  label: 'Personal Info',     icon: <User size={20} />,      component: <UserProfile /> },
-        { id: 'userorders',   label: 'My Orders',          icon: <Package size={20} />,   component: <UserOrders /> },
-        { id: 'userwishlist', label: 'My Wishlist',        icon: <Heart size={20} />,     component: <UserWishlist /> },
-        { id: 'usercart',     label: 'My Cart',            icon: <ShoppingCart size={20} />, component: <UserCart /> },
-        { id: 'useraddress',  label: 'Manage Address',     icon: <MapPin size={20} />,    component: <UserAddress /> },
-        { id: 'usertickets',  label: 'Help & Support',     icon: <LifeBuoy size={20} />,  component: <UserTicket /> },
-    ];
+    const initialResolved = resolveDashboardTab(urlTab);
+    const [openTab, setOpenTab] = useState(initialResolved.tabId);
+    const [walletSection, setWalletSection] = useState(initialResolved.walletSection);
+    const activeTabRef = useRef(null);
+
+    // Keep tab in sync when URL changes (Navbar / bookmarks / back button)
+    useEffect(() => {
+        const resolved = resolveDashboardTab(urlTab);
+        setOpenTab(resolved.tabId);
+        setWalletSection(resolved.walletSection);
+        if (
+            urlTab &&
+            Object.prototype.hasOwnProperty.call(WALLET_URL_ALIASES, urlTab) &&
+            urlTab !== 'wallet'
+        ) {
+            window.history.replaceState(null, '', '/account/wallet');
+        }
+    }, [urlTab]);
+
+    const menuItems = useMemo(
+        () => [
+            { id: 'userprofile', label: 'Personal Info', icon: <User size={20} />, component: <UserProfile /> },
+            { id: 'userorders', label: 'My Orders', icon: <Package size={20} />, component: <UserOrders /> },
+            {
+                id: 'wallet',
+                label: 'My Wallet',
+                icon: <Wallet size={20} />,
+                component: <UserWallet initialSection={walletSection} />,
+            },
+            { id: 'badges', label: 'Loyalty Badges', icon: <Award size={20} />, component: <UserLoyaltyBadges /> },
+            { id: 'userwishlist', label: 'My Wishlist', icon: <Heart size={20} />, component: <UserWishlist /> },
+            { id: 'usercart', label: 'My Cart', icon: <ShoppingCart size={20} />, component: <UserCart /> },
+            { id: 'useraddress', label: 'Manage Address', icon: <MapPin size={20} />, component: <UserAddress /> },
+            { id: 'usertickets', label: 'Help & Support', icon: <LifeBuoy size={20} />, component: <UserTicket /> },
+        ],
+        [walletSection]
+    );
 
     // Deep Analyze Click Handler:
     // 1. If clicked tab is already open -> Close it (set to null).
     // 2. If clicked tab is different -> Open it.
     const handleTabClick = (tabId) => {
         if (openTab === tabId) {
-            setOpenTab(null); 
+            setOpenTab(null);
             window.history.replaceState(null, '', `/account`);
         } else {
             setOpenTab(tabId);
+            if (tabId === 'wallet') setWalletSection('overview');
             window.history.replaceState(null, '', `/account/${tabId}`);
         }
     };
 
-    // Auto-scroll logic for mobile only
+    // Auto-scroll logic for mobile only (wait for accordion collapse/expand, never overshoot into footer)
     useEffect(() => {
         if (openTab && window.innerWidth < 1024 && activeTabRef.current) {
             const timeout = setTimeout(() => {
-                activeTabRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 300);
+                const el = activeTabRef.current;
+                if (!el) return;
+                const rect = el.getBoundingClientRect();
+                const headerOffset = 90;
+                if (rect.top < headerOffset || rect.top > window.innerHeight * 0.65) {
+                    const targetTop = Math.max(0, window.scrollY + rect.top - headerOffset);
+                    window.scrollTo({ top: targetTop, behavior: 'smooth' });
+                }
+            }, 340);
             return () => clearTimeout(timeout);
         }
     }, [openTab]);
@@ -84,7 +131,7 @@ const UserDashboard = () => {
             <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-8 items-start">
 
                 {/* ── SIDEBAR / MOBILE ACCORDION ── */}
-                <aside className="w-full lg:w-80 sticky top-10">
+                <aside className="w-full lg:w-80 lg:sticky lg:top-10">
                     <div className="bg-white rounded-[32px] p-6 shadow-sm border border-gray-100">
                         
                         <div className="flex items-center gap-4 mb-8">
@@ -105,7 +152,7 @@ const UserDashboard = () => {
                             {menuItems.map((item) => {
                                 const isActive = openTab === item.id;
                                 return (
-                                    <div key={item.id} ref={isActive ? activeTabRef : null} className="w-full">
+                                    <div key={item.id} ref={isActive ? activeTabRef : null} className="w-full scroll-mt-24">
                                         <button
                                             type="button"
                                             onClick={() => handleTabClick(item.id)}
@@ -131,7 +178,7 @@ const UserDashboard = () => {
 
                                         {/* MOBILE ACCORDION CONTENT (Hidden on LG) */}
                                         <div 
-                                            className={`lg:hidden overflow-hidden transition-all duration-500 ease-in-out ${
+                                            className={`lg:hidden overflow-hidden transition-all duration-300 ease-in-out ${
                                                 isActive ? 'max-h-[5000px] opacity-100 mt-4 mb-4' : 'max-h-0 opacity-0'
                                             }`}
                                         >

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
@@ -19,6 +19,8 @@ import {
 import LazyImage from "./LazyImage";
 import { fetchCategories } from "../../components/ADMIN_SEGMENT/ADMIN_REDUX_MANAGEMENT/categoriesSlice";
 import { getProductRatingDisplay } from "../../utils/productRatingDisplay";
+import SpotlightCard from "../../components/ui/SpotlightCard";
+import ProductQuickViewModal from "./ProductQuickViewModal";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const formatPrice = (n) => {
@@ -53,6 +55,8 @@ const ProductCard = ({ product, index = 0 }) => {
   const [localLoading, setLocalLoading] = useState({
     add: false, update: false, remove: false, wishlist: false,
   });
+  const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
+  const handleCloseQuickView = useCallback(() => setIsQuickViewOpen(false), []);
   const setL = (k, v) => setLocalLoading((p) => ({ ...p, [k]: v }));
   const isProcessing = localLoading.add || localLoading.update || localLoading.remove;
   const getCategoryName = (productCategory) => {
@@ -222,9 +226,11 @@ const ProductCard = ({ product, index = 0 }) => {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div
+    <SpotlightCard
+      as="div"
+      spotlightColor="rgba(247, 162, 33, 0.16)"
       data-owb-scroll-id={product?.slug || undefined}
-      className="group relative flex flex-col cursor-pointer rounded-2xl bg-white border border-zinc-100 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 overflow-hidden"
+      className="group relative flex flex-col cursor-pointer rounded-2xl bg-white border border-zinc-200/80 hover:border-amber-400/50 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 overflow-hidden"
       style={{ animationDelay: `${index * 50}ms` }}
       onClick={handleCardClick}
     >
@@ -264,7 +270,7 @@ const ProductCard = ({ product, index = 0 }) => {
         )}
 
         {/* Action buttons — visible on hover (desktop) / always visible (mobile) */}
-        <div className="absolute top-2 right-2 flex flex-col gap-1.5 z-10
+        <div className="absolute top-1.5 right-1.5 md:top-2 md:right-2 flex flex-col gap-1 md:gap-1.5 z-10
           md:translate-x-10 md:opacity-0
           md:group-hover:translate-x-0 md:group-hover:opacity-100
           transition-all duration-300"
@@ -274,24 +280,24 @@ const ProductCard = ({ product, index = 0 }) => {
             onClick={handleWishlist}
             disabled={localLoading.wishlist}
             aria-label="Toggle wishlist"
-            className={`w-8 h-8 rounded-full flex items-center justify-center shadow-md transition-all active:scale-90 ${wishlisted
+            className={`w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center shadow-md transition-all active:scale-90 ${wishlisted
               ? "bg-red-500 text-white"
               : "bg-white/90 backdrop-blur-sm text-zinc-600 hover:bg-red-500 hover:text-white"
               } disabled:opacity-50`}
           >
             {localLoading.wishlist
-              ? <Loader2 size={13} className="animate-spin" />
-              : <Heart size={14} className={wishlisted ? "fill-current" : ""} />
+              ? <Loader2 className="w-3 h-3 md:w-[13px] md:h-[13px] animate-spin" />
+              : <Heart className={`w-3 h-3 md:w-3.5 md:h-3.5 ${wishlisted ? "fill-current" : ""}`} />
             }
           </button>
 
           {/* View */}
           <button
-            onClick={(e) => { e.stopPropagation(); if (product?.slug) navigate(`/products/${product.slug}`); }}
-            aria-label="View product"
-            className="w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-md text-zinc-600 hover:bg-zinc-900 hover:text-white transition-all active:scale-90"
+            onClick={(e) => { e.stopPropagation(); setIsQuickViewOpen(true); }}
+            aria-label="Preview product"
+            className="w-6 h-6 md:w-8 md:h-8 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-md text-zinc-600 hover:bg-zinc-900 hover:text-white transition-all active:scale-90"
           >
-            <Eye size={14} />
+            <Eye className="w-3 h-3 md:w-3.5 md:h-3.5" />
           </button>
         </div>
       </div>
@@ -408,7 +414,15 @@ const ProductCard = ({ product, index = 0 }) => {
           )}
         </div>
       </div>
-    </div>
+      <div className="h-1 w-full bg-gradient-to-r from-amber-400 via-[#F7A221] to-amber-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 shrink-0" />
+      {isQuickViewOpen && (
+        <ProductQuickViewModal
+          product={product}
+          categoryName={category}
+          onClose={handleCloseQuickView}
+        />
+      )}
+    </SpotlightCard>
   );
 };
 

@@ -323,3 +323,36 @@ export async function getDropshipperAccount(id) {
   );
   return res.data;
 }
+
+/** Per-partner order & sales analytics (storefront=dropship only). */
+export async function getDropshipperAnalytics(params = {}) {
+  const res = await axiosInstance.get(`${BASE}/analytics`, adminRequest({ params }));
+  return res.data;
+}
+
+/**
+ * Single dropshipper detail: profile + stats + paginated orders.
+ * GET /admin/dropshipper/accounts/:id/analytics
+ */
+export async function getDropshipperPartnerDetail(id, params = {}) {
+  const res = await axiosInstance.get(
+    `${BASE}/accounts/${encodeURIComponent(id)}/analytics`,
+    adminRequest({ params })
+  );
+  return res.data;
+}
+
+/** Customers saved for one dropship partner (scoped). */
+export async function getDropshipperPartnerCustomers(id, params = {}) {
+  const res = await axiosInstance.get(
+    `${BASE}/accounts/${encodeURIComponent(id)}/customers`,
+    adminRequest({ params })
+  );
+  return res.data;
+}
+
+/** Admin CRM across partners. Optional dropshipperId filter. */
+export async function listDropshipperCustomers(params = {}) {
+  const res = await axiosInstance.get(`${BASE}/customers`, adminRequest({ params }));
+  return res.data;
+}

@@ -57,12 +57,12 @@ const Footer = () => {
       items: [
         { label: "About Us", path: "/about" },
         { label: "Contact Us", path: "/contact" },
-        // { label: "Influencer Form", path: "/influencer-form" },
+        { label: "Influencer Form", path: "/influencer-form" },
         { label: "Customer Care", path: "/customer-care" },
         { label: "Influencer Form", path: "/Influencer" },
         { label: "Bulk Orders", path: "/bulk" },
         // Hidden until dropshipper public flow is fully tested
-        // { label: "Become a Dropshipper", path: "/become-dropshipper" },
+        { label: "Become a Dropshipper", path: "/become-dropshipper" },
         { label: "Customize Gift", path: "/customize-gift" },
       ]
     },

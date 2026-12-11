@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";//karan
 import {
@@ -21,6 +21,8 @@ import {
   setPaymentPlan,
   setBalanceCollection,
   setCouponCode,
+  setLoyaltyPointsToRedeem,
+  setCreditPointsToRedeem,
   resetCheckout,
   resetQuote,
   clearCheckoutErrors,
@@ -33,6 +35,8 @@ import {
   selectPaymentPlan,
   selectBalanceCollection,
   selectCouponCode,
+  selectLoyaltyPointsToRedeem,
+  selectCreditPointsToRedeem,
   selectAvailableCoupons,
   selectCouponValidation,
   selectCheckoutLoading,
@@ -67,6 +71,15 @@ import {
 // Redux � auth
 import { selectUser } from "../../components/REDUX_FEATURES/REDUX_SLICES/authSlice";
 import axiosInstance from "../../SERVICES/axiosInstance";
+import {
+  getLoyaltySettings,
+  getMyLoyaltyPoints,
+  validateReferralCode,
+  isReferralCodeFormat,
+  getMyLoyaltyBadge,
+  validateBadgeOffer,
+} from "../../SERVICES/loyaltyReferralApi";
+import { getMyCreditPoints } from "../../SERVICES/creditPointsApi";
 
 // Components
 import AddressSelector from "./AddressSelector/AddressSelector";
@@ -322,6 +335,7 @@ const CheckoutStepBackButton = ({ onClick, children = "Back" }) => (
 
 /**
  * Payment-step cart strip (display-only). Parent controls sticky positioning.
+ * Industry-standard order: Item total → Shipping → Discounts → Amount to pay.
  */
 const CartSummaryCompact = ({
   quote,
@@ -333,15 +347,97 @@ const CartSummaryCompact = ({
   shippingDeferred = false,
   showShipping = false,
 }) => {
-  const total = quote?.amountPayable ?? 0;
+  const payable = Number(quote?.amountPayable ?? 0);
   const shipping = Number(quote?.deliveryCharges) || 0;
-  const displayTotal = shippingDeferred ? Math.max(0, total - shipping) : total;
+  const taxes = Math.max(0, Number(quote?.taxes ?? 0));
+  const promoDiscount = Math.max(0, Number(quote?.promotionDiscount ?? 0));
+  const loyaltyDiscount = Math.max(
+    0,
+    Number(quote?.loyaltyDiscount ?? quote?.loyaltyPointsDiscount ?? 0)
+  );
+  const creditDiscount = Math.max(0, Number(quote?.creditDiscount ?? 0));
+  const badgeDiscount = Math.max(0, Number(quote?.badgeOfferApplied?.discountInr ?? 0));
+  const loyaltyPts = Number(quote?.loyaltyPointsRedeemed ?? 0);
+  const creditPts = Number(quote?.creditPointsRedeemed ?? 0);
+
+  const referralLabel =
+    (typeof quote?.referralApplied === "object" && quote?.referralApplied?.code) ||
+    (typeof quote?.referralApplied === "string" ? quote.referralApplied : "") ||
+    quote?.appliedReferralCode ||
+    "";
+  const promoLabel =
+    quote?.couponApplied ||
+    referralLabel ||
+    null;
+
+  const discountRows = [];
+  if (promoDiscount > 0.009) {
+    discountRows.push({
+      key: "promo",
+      label: promoLabel ? `Discount (${promoLabel})` : "Discount",
+      amount: promoDiscount,
+    });
+  }
+  if (loyaltyDiscount > 0.009) {
+    discountRows.push({
+      key: "loyalty",
+      label: loyaltyPts > 0 ? `Loyalty points (${loyaltyPts} pts)` : "Loyalty points",
+      amount: loyaltyDiscount,
+    });
+  }
+  if (creditDiscount > 0.009) {
+    discountRows.push({
+      key: "credit",
+      label: creditPts > 0 ? `Store credit (${creditPts} pts)` : "Store credit",
+      amount: creditDiscount,
+    });
+  }
+  if (badgeDiscount > 0.009) {
+    const badgeTitle =
+      quote?.badgeOfferApplied?.title ||
+      quote?.badgeOfferApplied?.badgeName ||
+      "Member offer";
+    discountRows.push({
+      key: "badge",
+      label: badgeTitle,
+      amount: badgeDiscount,
+    });
+  }
+
+  const totalDiscounts = discountRows.reduce((sum, row) => sum + row.amount, 0);
+  const hasDiscounts = totalDiscounts > 0.009;
+  const shippingKnown = showShipping && !shippingDeferred;
+  const shippingInPayable = !shippingDeferred;
+
+  // Final amount shown (exclude unresolved shipping while payment choice pending)
+  const displayPayable = shippingDeferred
+    ? Math.max(0, payable - shipping)
+    : payable;
+
+  // Merchandise before promo/points (shipping & tax listed separately)
+  const quotedItemTotal = Number(quote?.itemsSubtotal ?? quote?.subtotal ?? 0);
+  const itemTotal =
+    quotedItemTotal > 0
+      ? quotedItemTotal
+      : Math.max(
+          0,
+          displayPayable +
+            totalDiscounts -
+            (shippingInPayable && shippingKnown ? shipping : 0) -
+            taxes
+        );
+
+  const showBreakdown = shippingKnown || shippingDeferred || hasDiscounts || taxes > 0.009;
+
   const hasPartial =
     showPartial &&
     payNow != null &&
     Number.isFinite(Number(payNow)) &&
     balanceCod != null &&
     Number.isFinite(Number(balanceCod));
+
+  const rowLabel = { fontSize: 11, color: "#6b7280", fontWeight: 700 };
+  const rowValue = { fontSize: 12, color: "#111", fontWeight: 800 };
 
   return (
     <div
@@ -364,26 +460,79 @@ const CartSummaryCompact = ({
             <Loader2 size={12} className="animate-spin shrink-0" style={{ color: "#9ca3af" }} />
           ) : null}
         </div>
-        <span className="font-black shrink-0" style={{ fontSize: 14, color: "#111" }}>
-          {fmt(displayTotal)}
-        </span>
+        {!showBreakdown ? (
+          <span className="font-black shrink-0" style={{ fontSize: 14, color: "#111" }}>
+            {fmt(displayPayable)}
+          </span>
+        ) : null}
       </div>
 
-      {shippingDeferred ? (
-        <p className="mt-1.5" style={{ fontSize: 11, color: "#6b7280", margin: 0 }}>
-          Shipping is added after you choose Full / Partial / COD.
-        </p>
-      ) : null}
-
-      {showShipping && !shippingDeferred ? (
-        <div className="mt-2 pt-2 space-y-1" style={{ borderTop: "1px dashed #e8dfd0" }}>
+      {showBreakdown ? (
+        <div className="mt-2 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span style={{ fontSize: 11, color: "#6b7280", fontWeight: 700 }}>Shipping</span>
-            <span
-              className="font-black"
-              style={{ fontSize: 12, color: shipping === 0 ? "#15803D" : "#111" }}
-            >
-              {shipping === 0 ? "FREE" : fmt(shipping)}
+            <span style={rowLabel}>Item total</span>
+            <span className="shrink-0" style={rowValue}>
+              {fmt(itemTotal)}
+            </span>
+          </div>
+
+          {shippingDeferred ? (
+            <div className="flex items-center justify-between gap-2">
+              <span style={rowLabel}>Shipping</span>
+              <span className="shrink-0" style={{ ...rowValue, color: "#9ca3af", fontSize: 11 }}>
+                After payment choice
+              </span>
+            </div>
+          ) : null}
+
+          {shippingKnown ? (
+            <div className="flex items-center justify-between gap-2">
+              <span style={rowLabel}>Shipping</span>
+              <span
+                className="shrink-0"
+                style={{
+                  ...rowValue,
+                  color: shipping === 0 ? "#15803D" : "#111",
+                }}
+              >
+                {shipping === 0 ? "FREE" : fmt(shipping)}
+              </span>
+            </div>
+          ) : null}
+
+          {taxes > 0.009 ? (
+            <div className="flex items-center justify-between gap-2">
+              <span style={rowLabel}>Other taxes</span>
+              <span className="shrink-0" style={rowValue}>
+                {fmt(taxes)}
+              </span>
+            </div>
+          ) : null}
+
+          {discountRows.map((row) => (
+            <div key={row.key} className="flex items-start justify-between gap-2">
+              <span
+                className="min-w-0 truncate"
+                style={{ fontSize: 11, color: "#15803D", fontWeight: 700 }}
+                title={row.label}
+              >
+                {row.label}
+              </span>
+              <span className="font-black shrink-0" style={{ fontSize: 12, color: "#15803D" }}>
+                − {fmt(row.amount)}
+              </span>
+            </div>
+          ))}
+
+          <div
+            className="flex items-center justify-between gap-2 pt-1.5"
+            style={{ borderTop: "1px dashed #e8dfd0" }}
+          >
+            <span className="font-black" style={{ fontSize: 12, color: "#111" }}>
+              Amount to pay
+            </span>
+            <span className="font-black shrink-0" style={{ fontSize: 15, color: "#111" }}>
+              {fmt(displayPayable)}
             </span>
           </div>
         </div>
@@ -392,7 +541,7 @@ const CartSummaryCompact = ({
       {hasPartial ? (
         <div className="mt-2 pt-2 space-y-1" style={{ borderTop: "1px dashed #e8dfd0" }}>
           <div className="flex items-center justify-between gap-2">
-            <span style={{ fontSize: 11, color: "#6b7280", fontWeight: 700 }}>
+            <span style={rowLabel}>
               Pay now{partialPercentLabel ? ` (${partialPercentLabel}%)` : ""}
             </span>
             <span className="font-black" style={{ fontSize: 12, color: "#F7A221" }}>
@@ -400,9 +549,7 @@ const CartSummaryCompact = ({
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span style={{ fontSize: 11, color: "#6b7280", fontWeight: 700 }}>
-              Balance COD on delivery
-            </span>
+            <span style={rowLabel}>Balance COD on delivery</span>
             <span className="font-black" style={{ fontSize: 12, color: "#111" }}>
               {fmt(balanceCod)}
             </span>
@@ -626,6 +773,12 @@ const OrderSummaryCard = ({
 
   const subtotal = quote?.itemsSubtotal ?? 0;
   const discount = quote?.promotionDiscount ?? 0;
+  const loyaltyDiscount = Math.max(
+    0,
+    Number(quote?.loyaltyDiscount ?? quote?.loyaltyPointsDiscount ?? 0)
+  );
+  const creditDiscount = Math.max(0, Number(quote?.creditDiscount ?? 0));
+  const badgeDiscount = Math.max(0, Number(quote?.badgeOfferApplied?.discountInr ?? 0));
   const delivery = quote?.deliveryCharges ?? 0;
   const gst = quote?.taxes ?? 0;
   const cartSubtotalFallback = cartItems.reduce((sum, item) => {
@@ -637,6 +790,12 @@ const OrderSummaryCard = ({
   const deferShipping =
     shippingDeferred && !hideShipping && quote?.deliveryMode !== "same_day";
   const total = deferShipping ? Math.max(0, quotedTotal - delivery) : quotedTotal;
+  const referralCodeLabel =
+    (typeof quote?.referralApplied === "object" && quote?.referralApplied?.code) ||
+    (typeof quote?.referralApplied === "string" ? quote.referralApplied : "") ||
+    quote?.appliedReferralCode ||
+    "";
+  const promoCodeLabel = quote?.couponApplied || referralCodeLabel || "";
 
   const psych = useMemo(
     () => computeCheckoutPsychologyPricing(cartItems, quote),
@@ -881,13 +1040,52 @@ const OrderSummaryCard = ({
               </div>
             ) : null}
             {discount > 0 ? (
-              <div className="flex justify-between items-center">
-                <span style={{ fontSize: 13, color: "#6b7280" }}>
-                  Additional discount
-                  {quote?.couponApplied ? ` (${quote.couponApplied})` : ""}
+              <div className="flex justify-between items-center gap-2">
+                <span className="min-w-0 truncate" style={{ fontSize: 13, color: "#6b7280" }}>
+                  {promoCodeLabel
+                    ? `Discount (${promoCodeLabel})`
+                    : "Additional discount"}
                 </span>
-                <span style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
+                <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
                   - {fmt(discount)}
+                </span>
+              </div>
+            ) : null}
+            {loyaltyDiscount > 0 ? (
+              <div className="flex justify-between items-center gap-2">
+                <span className="min-w-0 truncate" style={{ fontSize: 13, color: "#6b7280" }}>
+                  Loyalty points
+                  {quote?.loyaltyPointsRedeemed
+                    ? ` (${quote.loyaltyPointsRedeemed} pts)`
+                    : ""}
+                </span>
+                <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
+                  - {fmt(loyaltyDiscount)}
+                </span>
+              </div>
+            ) : null}
+            {creditDiscount > 0 ? (
+              <div className="flex justify-between items-center gap-2">
+                <span className="min-w-0 truncate" style={{ fontSize: 13, color: "#6b7280" }}>
+                  Store credit
+                  {quote?.creditPointsRedeemed
+                    ? ` (${quote.creditPointsRedeemed} pts)`
+                    : ""}
+                </span>
+                <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
+                  - {fmt(creditDiscount)}
+                </span>
+              </div>
+            ) : null}
+            {badgeDiscount > 0 ? (
+              <div className="flex justify-between items-center gap-2">
+                <span className="min-w-0 truncate" style={{ fontSize: 13, color: "#6b7280" }}>
+                  {quote?.badgeOfferApplied?.title ||
+                    quote?.badgeOfferApplied?.badgeName ||
+                    "Member offer"}
+                </span>
+                <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: "#15803D" }}>
+                  - {fmt(badgeDiscount)}
                 </span>
               </div>
             ) : null}
@@ -952,6 +1150,7 @@ const OrderSummaryCard = ({
 const Checkout = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   // -- Redux selectors --------------------------------------------------------
   const quote = useSelector(selectQuote);
@@ -962,6 +1161,8 @@ const Checkout = () => {
   const paymentPlan = useSelector(selectPaymentPlan);
   const balanceCollection = useSelector(selectBalanceCollection);
   const couponCode = useSelector(selectCouponCode);
+  const loyaltyPointsToRedeem = useSelector(selectLoyaltyPointsToRedeem);
+  const creditPointsToRedeem = useSelector(selectCreditPointsToRedeem);
   const availableCoupons = useSelector(selectAvailableCoupons);
   const couponValidation = useSelector(selectCouponValidation);
   const loading = useSelector(selectCheckoutLoading);
@@ -983,6 +1184,40 @@ const Checkout = () => {
   // -- Local state ------------------------------------------------------------
   const [step, setStep] = useState(1);
   const [showAddressModal, setShowAddressModal] = useState(false);
+  const [loyaltySettings, setLoyaltySettings] = useState(null);
+  const [loyaltyWallet, setLoyaltyWallet] = useState(null);
+  const [useLoyaltyPoints, setUseLoyaltyPoints] = useState(false);
+  const [pointsSliderValue, setPointsSliderValue] = useState(0);
+  const [creditWallet, setCreditWallet] = useState(null);
+  const [useCreditPoints, setUseCreditPoints] = useState(false);
+  const [creditInputValue, setCreditInputValue] = useState(0);
+  const [referralValidating, setReferralValidating] = useState(false);
+  const [badgeData, setBadgeData] = useState(null);
+  const [selectedBadgeOfferId, setSelectedBadgeOfferId] = useState(() => searchParams.get("badgeOfferId") || "");
+  const [badgeValidating, setBadgeValidating] = useState(false);
+
+  // Load loyalty settings, wallet balance, credit points, and badge offers on checkout mount
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [settingsRes, meRes, badgeRes, creditRes] = await Promise.all([
+          getLoyaltySettings().catch(() => null),
+          getMyLoyaltyPoints().catch(() => null),
+          getMyLoyaltyBadge().catch(() => null),
+          getMyCreditPoints().catch(() => null),
+        ]);
+        if (!active) return;
+        if (settingsRes?.settings) setLoyaltySettings(settingsRes.settings);
+        if (meRes?.points) setLoyaltyWallet(meRes.points);
+        if (badgeRes) setBadgeData(badgeRes);
+        if (creditRes?.points) setCreditWallet(creditRes.points);
+      } catch {
+        /* non-blocking */
+      }
+    })();
+    return () => { active = false; };
+  }, []);
   const [showRazorpay, setShowRazorpay] = useState(false);
   const [razorpayOrderData, setRazorpayOrderData] = useState(null);
   const [paymentError, setPaymentError] = useState(null);
@@ -990,6 +1225,7 @@ const Checkout = () => {
   const [couponInput, setCouponInput] = useState("");
   const [showCouponsList, setShowCouponsList] = useState(false);
   const [isCouponManuallyApplied, setIsCouponManuallyApplied] = useState(false);
+  const [appliedReferralInfo, setAppliedReferralInfo] = useState(null);
   const [showPrepaidSavingsPopup, setShowPrepaidSavingsPopup] = useState(false);
   const [codVsOnlineSavings, setCodVsOnlineSavings] = useState(0);
   // Payment state machine
@@ -1361,6 +1597,27 @@ const Checkout = () => {
         ? rest.coupon
         : (isCouponManuallyApplied ? (couponCode || undefined) : undefined);
 
+      const hasBadgeOverride = Object.prototype.hasOwnProperty.call(rest, "badgeOfferId");
+      const effectiveBadgeOfferId = hasBadgeOverride
+        ? rest.badgeOfferId
+        : (selectedBadgeOfferId || undefined);
+
+      const hasPointsOverride = Object.prototype.hasOwnProperty.call(
+        rest,
+        "loyaltyPointsToRedeem"
+      );
+      const effectivePoints = hasPointsOverride
+        ? rest.loyaltyPointsToRedeem
+        : (useLoyaltyPoints ? loyaltyPointsToRedeem : 0);
+
+      const hasCreditOverride = Object.prototype.hasOwnProperty.call(
+        rest,
+        "creditPointsToRedeem"
+      );
+      const effectiveCreditPoints = hasCreditOverride
+        ? rest.creditPointsToRedeem
+        : (useCreditPoints ? creditPointsToRedeem : 0);
+
       if (!addressId) {
         return null;
       }
@@ -1375,6 +1632,15 @@ const Checkout = () => {
         fetchCheckoutQuote({
           addressId,
           couponCode: coupon == null ? undefined : coupon,
+          badgeOfferId: effectiveBadgeOfferId || undefined,
+          loyaltyPointsToRedeem:
+            effectivePoints && Number(effectivePoints) > 0
+              ? Number(effectivePoints)
+              : undefined,
+          creditPointsToRedeem:
+            effectiveCreditPoints && Math.floor(Number(effectiveCreditPoints)) > 0
+              ? Math.floor(Number(effectiveCreditPoints))
+              : undefined,
           paymentMethodHint: paymentHint,
           paymentPlan: plan,
           balanceCollection: balance,
@@ -1394,6 +1660,11 @@ const Checkout = () => {
       selectedAddressId,
       isCouponManuallyApplied,
       couponCode,
+      selectedBadgeOfferId,
+      useLoyaltyPoints,
+      loyaltyPointsToRedeem,
+      useCreditPoints,
+      creditPointsToRedeem,
       paymentMethod,
       paymentPlan,
       balanceCollection,
@@ -1455,6 +1726,13 @@ const Checkout = () => {
     dispatch,
   ]);
 
+  // Keep activePaymentQuoteIdRef synced whenever quote refreshes (e.g. coupon/referral/points/badge) after payment selection
+  useEffect(() => {
+    if (step === 3 && paymentOptionActivated && quoteId && quote && !loading.quote) {
+      activePaymentQuoteIdRef.current = quoteId;
+    }
+  }, [step, paymentOptionActivated, quoteId, quote, loading.quote]);
+
   useEffect(() => {
     if (!checkoutPolicy) return;
 
@@ -1498,6 +1776,9 @@ const Checkout = () => {
 
         try {
           await dispatch(abandonOnlineCheckout(oid)).unwrap();
+          // Refresh Store Credit & Loyalty Points wallets after abandon restores held points
+          getMyCreditPoints().then((r) => { if (r?.points) setCreditWallet(r.points); }).catch(() => {});
+          getMyLoyaltyPoints().then((r) => { if (r?.points) setLoyaltyWallet(r.points); }).catch(() => {});
         } catch (err) {
           const msg =
             err?.message ||
@@ -1707,31 +1988,151 @@ const Checkout = () => {
   const handleApplyCoupon = async (inputCode) => {
     const normalized = String(inputCode || "").trim().toUpperCase();
     if (!normalized) {
-      toast.error("Please enter a coupon code", { theme: "dark" });
+      toast.error("Please enter a coupon or referral code", { theme: "dark" });
       return;
     }
     if (!selectedAddressId) {
       toast.error("Please select address first", { theme: "dark" });
       return;
     }
+
+    const applyValidatedCode = async (label, referralMeta = null) => {
+      setIsCouponManuallyApplied(true);
+      setAppliedReferralInfo(referralMeta);
+      dispatch(setCouponCode(normalized));
+      // 5-way exclusivity: clear badgeOfferId, loyaltyPointsToRedeem & creditPointsToRedeem
+      setSelectedBadgeOfferId("");
+      setUseLoyaltyPoints(false);
+      setPointsSliderValue(0);
+      dispatch(setLoyaltyPointsToRedeem(0));
+      setUseCreditPoints(false);
+      setCreditInputValue(0);
+      dispatch(setCreditPointsToRedeem(0));
+      await requestQuote({
+        coupon: normalized,
+        badgeOfferId: "",
+        loyaltyPointsToRedeem: 0,
+        creditPointsToRedeem: 0,
+        unwrap: true,
+      });
+      toast.success(`${label} ${normalized} applied`, { theme: "dark" });
+    };
+
+    if (isReferralCodeFormat(normalized)) {
+      setReferralValidating(true);
+      try {
+        const res = await validateReferralCode({ code: normalized, useServercart: true });
+        if (!res?.success || !res?.valid) {
+          throw new Error(res?.message || "Invalid referral code");
+        }
+        await applyValidatedCode("Referral code", {
+          code: res.code || normalized,
+          discount: Number(res.discount ?? 0),
+          discountType: res.discountType,
+          discountValue: res.discountValue,
+          message: res.message,
+        });
+      } catch (err) {
+        toast.error(
+          err?.response?.data?.message || err?.message || "Referral code is not valid",
+          { theme: "dark" }
+        );
+      } finally {
+        setReferralValidating(false);
+      }
+      return;
+    }
+
     try {
       await dispatch(validateCouponCode({ couponCode: normalized })).unwrap();
-      setIsCouponManuallyApplied(true);
-      dispatch(setCouponCode(normalized));
-      await requestQuote({ coupon: normalized, unwrap: true });
-      toast.success(`Coupon ${normalized} applied`, { theme: "dark" });
-    } catch (err) {
-      // toast.error(err?.message || "Coupon is not valid", { theme: "dark" });
+      await applyValidatedCode("Coupon", null);
+    } catch (couponErr) {
+      // Fallback: check if user entered a custom referral code
+      setReferralValidating(true);
+      try {
+        const res = await validateReferralCode({ code: normalized, useServercart: true });
+        if (res?.success && res?.valid) {
+          await applyValidatedCode("Referral code", {
+            code: res.code || normalized,
+            discount: Number(res.discount ?? 0),
+            discountType: res.discountType,
+            discountValue: res.discountValue,
+            message: res.message,
+          });
+          return;
+        }
+        toast.error(res?.message || couponErr?.message || "Code is not valid", { theme: "dark" });
+      } catch (refErr) {
+        const msg =
+          refErr?.response?.data?.message ||
+          couponErr?.message ||
+          "Coupon or referral code is not valid";
+        toast.error(msg, { theme: "dark" });
+      } finally {
+        setReferralValidating(false);
+      }
     }
   };
 
   const handleRemoveCoupon = async () => {
     if (!selectedAddressId) return;
     setIsCouponManuallyApplied(false);
+    setAppliedReferralInfo(null);
     dispatch(setCouponCode(""));
     try {
       await requestQuote({ coupon: null, unwrap: true });
       toast.info("Coupon removed", { theme: "dark" });
+    } catch (err) {
+      toast.error(err?.message || "Could not refresh totals", { theme: "dark" });
+    }
+  };
+
+  const handleApplyBadgeOffer = async (offerId) => {
+    if (!offerId) return;
+    if (!selectedAddressId) {
+      toast.error("Please select address first", { theme: "dark" });
+      return;
+    }
+    setBadgeValidating(true);
+    try {
+      const res = await validateBadgeOffer(offerId, { useServercart: true });
+      if (res && res.valid === false) {
+        throw new Error(res?.message || "Badge offer is not eligible for this cart");
+      }
+      // 5-way exclusivity: clear coupon/referral, loyalty points & credit points
+      setIsCouponManuallyApplied(false);
+      dispatch(setCouponCode(""));
+      setUseLoyaltyPoints(false);
+      setPointsSliderValue(0);
+      dispatch(setLoyaltyPointsToRedeem(0));
+      setUseCreditPoints(false);
+      setCreditInputValue(0);
+      dispatch(setCreditPointsToRedeem(0));
+      setSelectedBadgeOfferId(offerId);
+      await requestQuote({
+        coupon: null,
+        badgeOfferId: offerId,
+        loyaltyPointsToRedeem: 0,
+        creditPointsToRedeem: 0,
+        unwrap: true,
+      });
+      toast.success(res?.message || "Member badge offer applied!", { theme: "dark" });
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.message || err?.message || "Could not apply badge offer",
+        { theme: "dark" }
+      );
+    } finally {
+      setBadgeValidating(false);
+    }
+  };
+
+  const handleRemoveBadgeOffer = async () => {
+    if (!selectedAddressId) return;
+    setSelectedBadgeOfferId("");
+    try {
+      await requestQuote({ badgeOfferId: "", unwrap: true });
+      toast.info("Badge offer removed", { theme: "dark" });
     } catch (err) {
       toast.error(err?.message || "Could not refresh totals", { theme: "dark" });
     }
@@ -1772,6 +2173,10 @@ const Checkout = () => {
       toast.info("Please wait — your previous payment attempt is still being cleared.", {
         theme: "dark",
       });
+      return;
+    }
+    if (loading.quote) {
+      toast.error("Totals are refreshing — please wait, then try again.", { theme: "dark" });
       return;
     }
     if (!quoteId || !quote || !selectedAddressId) {
@@ -1831,11 +2236,37 @@ const Checkout = () => {
       quoteConfirmedThisAttempt = true;
 
       // Step 2: Place order
+      const nextPayload = confirmResult?.next?.payload || {};
+      const confirmedBenefit = {};
+      if (nextPayload.badgeOfferId) {
+        confirmedBenefit.badgeOfferId = nextPayload.badgeOfferId;
+      } else if (nextPayload.referralCode) {
+        confirmedBenefit.referralCode = nextPayload.referralCode;
+      } else if (nextPayload.couponCode) {
+        confirmedBenefit.couponCode = nextPayload.couponCode;
+      } else if (nextPayload.loyaltyPointsToRedeem > 0) {
+        confirmedBenefit.loyaltyPointsToRedeem = nextPayload.loyaltyPointsToRedeem;
+      } else if (nextPayload.creditPointsToRedeem > 0) {
+        confirmedBenefit.creditPointsToRedeem = nextPayload.creditPointsToRedeem;
+      } else if (selectedBadgeOfferId) {
+        confirmedBenefit.badgeOfferId = selectedBadgeOfferId;
+      } else if (isCouponManuallyApplied && couponCode) {
+        if (isReferralCodeFormat(couponCode)) {
+          confirmedBenefit.referralCode = couponCode;
+        } else {
+          confirmedBenefit.couponCode = couponCode;
+        }
+      } else if (useLoyaltyPoints && loyaltyPointsToRedeem > 0) {
+        confirmedBenefit.loyaltyPointsToRedeem = Math.floor(Number(loyaltyPointsToRedeem));
+      } else if (useCreditPoints && creditPointsToRedeem > 0) {
+        confirmedBenefit.creditPointsToRedeem = Math.floor(Number(creditPointsToRedeem));
+      }
+
       const orderResult = await dispatch(placeOrder({
         addressId: selectedAddressId,
         paymentMethod,
-        quoteId: confirmResult.quoteId || quoteId,
-        couponCode: couponCode || undefined,
+        quoteId: nextPayload.quoteId || confirmResult.quoteId || quoteId,
+        ...confirmedBenefit,
         onlinePaymentMode: paymentPlan,
         paymentAdvancePercent: advancePercentForApi,
         balanceCollection,
@@ -2839,28 +3270,63 @@ const Checkout = () => {
                     className="w-full min-w-0 px-3 py-2 rounded-xl border text-sm sm:flex-1"
                     style={{ borderColor: "#f0e8d8", outline: "none" }}
                   />
-                  <button
+                    <button
                     type="button"
                     onClick={() => handleApplyCoupon(couponInput)}
-                    disabled={couponApplyDisabled}
+                    disabled={couponApplyDisabled || referralValidating}
                     className="w-full shrink-0 px-3 py-2 rounded-xl text-xs font-black uppercase sm:w-auto"
                     style={{
                       background: "#111",
                       color: "#F7A221",
                       border: "none",
-                      opacity: couponApplyDisabled ? 0.6 : 1,
-                      cursor: couponApplyDisabled ? "not-allowed" : "pointer",
+                      opacity: couponApplyDisabled || referralValidating ? 0.6 : 1,
+                      cursor: couponApplyDisabled || referralValidating ? "not-allowed" : "pointer",
                     }}
                   >
-                    {couponValidation.loading ? "Applying..." : "Apply"}
+                    {couponValidation.loading || referralValidating ? "Applying..." : "Apply"}
                   </button>
                 </div>
 
                 {quote?.couponApplied && quote?.promotionDiscount > 0 && (
                   <p className="text-[11px] font-bold" style={{ color: "#15803D" }}>
-                    {quote.couponApplied} applied You saved {fmt(quote.promotionDiscount)}
+                    {quote.couponApplied} applied — You saved {fmt(quote.promotionDiscount)}
                   </p>
                 )}
+
+                {(() => {
+                  if (quote?.couponApplied) return null;
+                  const refObj =
+                    quote?.referralApplied && typeof quote.referralApplied === "object"
+                      ? quote.referralApplied
+                      : null;
+                  const activeRefCode =
+                    refObj?.code ||
+                    (typeof quote?.referralApplied === "string" ? quote.referralApplied : "") ||
+                    (isCouponManuallyApplied && appliedReferralInfo?.code === couponCode
+                      ? appliedReferralInfo.code
+                      : "");
+                  const activeRefDiscount = Number(
+                    quote?.promotionDiscount ||
+                      refObj?.discount ||
+                      (activeRefCode && appliedReferralInfo?.code === activeRefCode
+                        ? appliedReferralInfo?.discount
+                        : 0) ||
+                      0
+                  );
+                  if (!activeRefCode || activeRefDiscount <= 0) return null;
+                  const pctBadge =
+                    appliedReferralInfo?.code === activeRefCode &&
+                    appliedReferralInfo?.discountType === "percentage" &&
+                    appliedReferralInfo?.discountValue
+                      ? ` (${appliedReferralInfo.discountValue}% off)`
+                      : "";
+                  return (
+                    <p className="text-[11px] font-bold" style={{ color: "#15803D" }}>
+                      {activeRefCode} applied — You saved {fmt(activeRefDiscount)}
+                      {pctBadge}
+                    </p>
+                  );
+                })()}
 
                 {/* {couponValidation.error?.message && (
                   <p className="text-[11px] font-bold" style={{ color: "#b91c1c" }}>
@@ -2910,6 +3376,440 @@ const Checkout = () => {
                   </div>
                 )}
               </div>
+
+              {/* -- Badge Member Offers Selector (only real earned badge members) -- */}
+              {(() => {
+                const hasEarnedBadge = Boolean(
+                  badgeData?.currentBadge &&
+                    (badgeData.currentBadge._id ||
+                      badgeData.currentBadge.id ||
+                      badgeData.currentBadge.slug ||
+                      badgeData.currentBadge.name)
+                );
+                // Non-members must never see badge perk UI (even if offers array is stale)
+                if (!hasEarnedBadge) return null;
+
+                const checkoutBadgeOffers = (badgeData?.activeOffers || []).filter(
+                  (o) => o.claimMode === "order_checkout" && o.canClaim
+                );
+                if (checkoutBadgeOffers.length === 0) return null;
+
+                return (
+                  <div className="p-4 space-y-3" style={{ background: "#fff", border: "1px solid #f0e8d8", borderRadius: 20 }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-black uppercase" style={{ fontSize: 10, color: "#9ca3af", letterSpacing: "0.06em" }}>
+                          {badgeData.currentBadge.name
+                            ? `${badgeData.currentBadge.name} Member Perks`
+                            : "Member Badge Offers"}
+                        </p>
+                        <p className="text-xs font-bold text-gray-900 mt-0.5">
+                          Exclusive offers unlocked by your badge (1 benefit per order)
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {checkoutBadgeOffers.map((offer) => {
+                        const isApplied = selectedBadgeOfferId === offer._id;
+                        const appliedSnapshot =
+                          isApplied && quote?.badgeOfferApplied?.offerId === offer._id
+                            ? quote.badgeOfferApplied.giftSnapshot
+                            : offer.giftSnapshot || offer.freeGift;
+                        return (
+                          <div
+                            key={offer._id}
+                            className="p-2.5 rounded-xl border space-y-2"
+                            style={{
+                              borderColor: isApplied ? "#F7A221" : "#f0e8d8",
+                              background: isApplied ? "#FFFBF4" : "#fff",
+                            }}
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-xs font-black text-gray-900 truncate">{offer.title}</p>
+                                {offer.description && (
+                                  <p className="text-[10px] text-gray-500 truncate">{offer.description}</p>
+                                )}
+                              </div>
+                              {isApplied ? (
+                                <button
+                                  type="button"
+                                  onClick={handleRemoveBadgeOffer}
+                                  disabled={loading.quote || badgeValidating}
+                                  className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-green-700 text-white cursor-pointer shrink-0"
+                                >
+                                  Applied ✓ (Remove)
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleApplyBadgeOffer(offer._id)}
+                                  disabled={loading.quote || badgeValidating}
+                                  className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase bg-black text-[#F7A221] cursor-pointer shrink-0 disabled:opacity-50"
+                                >
+                                  {badgeValidating ? "Applying..." : "Apply"}
+                                </button>
+                              )}
+                            </div>
+
+                            {isApplied && appliedSnapshot && (
+                              <div className="flex items-center gap-2.5 p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+                                {appliedSnapshot.giftImageUrl && (
+                                  <img
+                                    src={appliedSnapshot.giftImageUrl}
+                                    alt={appliedSnapshot.giftTitle || "Free gift"}
+                                    className="w-10 h-10 rounded-md object-cover border border-emerald-200 shrink-0 bg-white"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <span className="inline-block text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-700 text-white">
+                                    Free Gift Added (₹0)
+                                  </span>
+                                  <p className="text-xs font-bold text-gray-900 truncate mt-0.5">
+                                    {appliedSnapshot.giftTitle || "Complimentary Gift"}
+                                  </p>
+                                  {appliedSnapshot.giftDescription && (
+                                    <p className="text-[10px] text-gray-600 line-clamp-2">
+                                      {appliedSnapshot.giftDescription}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* -- Loyalty Points Redemption Card -- */}
+              {(() => {
+                const rq = quote?.loyaltyRedeemQuote;
+                const canRedeemFromWallet = loyaltyWallet?.canRedeem === true;
+                const availBalance = Number(rq?.balancePoints ?? loyaltyWallet?.balance ?? 0);
+                const minRedeem = Number(loyaltySettings?.minRedeemPoints ?? 1);
+                const rupeePerPoint = Number(
+                  rq?.redeemRupeePerPoint ??
+                    loyaltySettings?.redeemRupeePerPoint ??
+                    loyaltyWallet?.settings?.redeemRupeePerPoint ??
+                    1
+                );
+                const minSubtotalToRedeem = Number(loyaltySettings?.minOrderSubtotalToRedeem ?? 0);
+                const maxPercentCap = Number(loyaltySettings?.maxRedeemPercentOfPayable ?? 50);
+                const maxPerOrder = Number(loyaltySettings?.maxRedeemPointsPerOrder || availBalance);
+
+                const isCouponNoStack = rq?.eligible === false && rq?.reason === "coupon_no_stack";
+                const canShowWidget = rq
+                  ? availBalance > 0 && (Number(rq.maxRedeemablePoints ?? 0) > 0 || isCouponNoStack)
+                  : availBalance >= minRedeem && (loyaltySettings?.enabled !== false || canRedeemFromWallet);
+
+                if (!canShowWidget) return null;
+
+                const cartSub = Number(quote?.subtotal ?? quote?.itemsSubtotal ?? 0);
+                const percentMaxPts =
+                  cartSub > 0 && maxPercentCap > 0
+                    ? Math.floor(((cartSub * maxPercentCap) / 100) / rupeePerPoint)
+                    : availBalance;
+                const maxRedeemable = Number(
+                  rq?.maxRedeemablePoints ?? Math.max(0, Math.min(availBalance, maxPerOrder, percentMaxPts))
+                );
+                const meetsMinSubtotal = cartSub >= minSubtotalToRedeem;
+                const activePts = pointsSliderValue > 0 ? Math.min(pointsSliderValue, maxRedeemable) : maxRedeemable;
+                const loyaltyDiscountAmt = Number(quote?.loyaltyDiscount ?? quote?.loyaltyPointsDiscount ?? 0);
+
+                const handleTogglePoints = async () => {
+                  if (!selectedAddressId) {
+                    toast.error("Please select address first", { theme: "dark" });
+                    return;
+                  }
+                  if (!meetsMinSubtotal) {
+                    toast.info(`Minimum order of ${fmt(minSubtotalToRedeem)} required to redeem points`, { theme: "dark" });
+                    return;
+                  }
+                  const nextEnabled = !useLoyaltyPoints;
+                  const nextPoints = nextEnabled ? Math.max(minRedeem, activePts) : 0;
+                  setUseLoyaltyPoints(nextEnabled);
+                  setPointsSliderValue(nextPoints);
+                  dispatch(setLoyaltyPointsToRedeem(nextPoints));
+                  if (nextEnabled) {
+                    setIsCouponManuallyApplied(false);
+                    dispatch(setCouponCode(""));
+                    setSelectedBadgeOfferId("");
+                    setUseCreditPoints(false);
+                    setCreditInputValue(0);
+                    dispatch(setCreditPointsToRedeem(0));
+                  }
+                  try {
+                    await requestQuote({
+                      ...(nextEnabled ? { coupon: null, badgeOfferId: "", creditPointsToRedeem: 0 } : {}),
+                      loyaltyPointsToRedeem: nextPoints,
+                      unwrap: true,
+                    });
+                    if (nextEnabled) {
+                      toast.success(`Applying ${nextPoints} loyalty points`, { theme: "dark" });
+                    } else {
+                      toast.info("Loyalty points removed", { theme: "dark" });
+                    }
+                  } catch (err) {
+                    toast.error(err?.message || "Could not update points redemption", { theme: "dark" });
+                  }
+                };
+
+                const handleApplySliderPoints = async () => {
+                  if (!selectedAddressId || !meetsMinSubtotal) return;
+                  const clamped = Math.max(minRedeem, Math.min(maxRedeemable, pointsSliderValue));
+                  setPointsSliderValue(clamped);
+                  setUseLoyaltyPoints(true);
+                  dispatch(setLoyaltyPointsToRedeem(clamped));
+                  setIsCouponManuallyApplied(false);
+                  dispatch(setCouponCode(""));
+                  setSelectedBadgeOfferId("");
+                  setUseCreditPoints(false);
+                  setCreditInputValue(0);
+                  dispatch(setCreditPointsToRedeem(0));
+                  try {
+                    await requestQuote({
+                      coupon: null,
+                      badgeOfferId: "",
+                      creditPointsToRedeem: 0,
+                      loyaltyPointsToRedeem: clamped,
+                      unwrap: true,
+                    });
+                    toast.success(`Redeemed ${clamped} loyalty points`, { theme: "dark" });
+                  } catch (err) {
+                    toast.error(err?.message || "Could not apply loyalty points", { theme: "dark" });
+                  }
+                };
+
+                return (
+                  <div className="p-4 space-y-3" style={{ background: "#fff", border: "1px solid #f0e8d8", borderRadius: 20 }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-black uppercase" style={{ fontSize: 10, color: "#9ca3af", letterSpacing: "0.06em" }}>
+                          Loyalty Points
+                        </p>
+                        <p className="text-xs font-bold text-gray-900 mt-0.5">
+                          Use Loyalty Points (Available: {availBalance} pts = {fmt(availBalance * rupeePerPoint)} off)
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleTogglePoints}
+                        disabled={loading.quote || (!meetsMinSubtotal && !useLoyaltyPoints) || maxRedeemable < minRedeem}
+                        className="px-3 py-1.5 rounded-xl text-[11px] font-black uppercase cursor-pointer disabled:opacity-50"
+                        style={{
+                          background: useLoyaltyPoints ? "#15803d" : "#111",
+                          color: useLoyaltyPoints ? "#fff" : "#F7A221",
+                          border: "none",
+                        }}
+                      >
+                        {useLoyaltyPoints ? "Applied ✓" : "Use Points"}
+                      </button>
+                    </div>
+
+                    {isCouponNoStack && (
+                      <p className="text-[11px] font-semibold text-amber-700">
+                        Points cannot be combined with a coupon/referral code.
+                      </p>
+                    )}
+
+                    {!isCouponNoStack && !meetsMinSubtotal && (
+                      <p className="text-[11px] font-semibold text-amber-700">
+                        Add {fmt(minSubtotalToRedeem - cartSub)} more to redeem loyalty points (min {fmt(minSubtotalToRedeem)}).
+                      </p>
+                    )}
+
+                    {useLoyaltyPoints && maxRedeemable >= minRedeem && (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-gray-600">
+                          <span>Redeem: {activePts} pts ({fmt(activePts * rupeePerPoint)} off)</span>
+                          <span>Max: {maxRedeemable} pts</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="range"
+                            min={minRedeem}
+                            max={maxRedeemable}
+                            step={10}
+                            value={activePts}
+                            onChange={(e) => setPointsSliderValue(Number(e.target.value))}
+                            className="flex-1 accent-[#F7A221] cursor-pointer"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleApplySliderPoints}
+                            disabled={loading.quote}
+                            className="px-2.5 py-1 rounded-lg bg-black text-[#F7A221] text-[10px] font-black uppercase cursor-pointer"
+                          >
+                            Update
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {loyaltyDiscountAmt > 0 && (
+                      <p className="text-[11px] font-bold" style={{ color: "#15803D" }}>
+                        {quote.loyaltyPointsRedeemed || loyaltyPointsToRedeem} pts redeemed — You saved {fmt(loyaltyDiscountAmt)}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* -- Store Credit Points Redemption Card (Separate from Loyalty Points) -- */}
+              {(() => {
+                const cq = quote?.creditRedeemQuote;
+                const availCredit = Number(cq?.balancePoints ?? creditWallet?.balance ?? 0);
+                if (availCredit <= 0) return null;
+
+                const rupeePerCredit = Number(cq?.rupeePerPoint ?? creditWallet?.rupeePerPoint ?? 1);
+                const maxCreditPts = Math.floor(
+                  Number(cq?.maxRedeemablePoints ?? Math.min(availCredit, Math.floor(Number(quote?.amountPayable ?? availCredit))))
+                );
+                const anotherBenefitActive =
+                  Boolean(isCouponManuallyApplied && couponCode) ||
+                  Boolean(selectedBadgeOfferId) ||
+                  Boolean(useLoyaltyPoints && loyaltyPointsToRedeem > 0);
+                const activeCreditPts = creditInputValue > 0 ? Math.min(Math.floor(creditInputValue), maxCreditPts) : maxCreditPts;
+                const creditDiscountAmt = Number(quote?.creditDiscount ?? 0);
+
+                const handleToggleCredit = async () => {
+                  if (!selectedAddressId) {
+                    toast.error("Please select address first", { theme: "dark" });
+                    return;
+                  }
+                  const nextEnabled = !useCreditPoints;
+                  const nextPts = nextEnabled ? Math.max(1, activeCreditPts) : 0;
+                  setUseCreditPoints(nextEnabled);
+                  setCreditInputValue(nextPts);
+                  dispatch(setCreditPointsToRedeem(nextPts));
+                  if (nextEnabled) {
+                    setIsCouponManuallyApplied(false);
+                    dispatch(setCouponCode(""));
+                    setSelectedBadgeOfferId("");
+                    setUseLoyaltyPoints(false);
+                    setPointsSliderValue(0);
+                    dispatch(setLoyaltyPointsToRedeem(0));
+                  }
+                  try {
+                    await requestQuote({
+                      ...(nextEnabled ? { coupon: null, badgeOfferId: "", loyaltyPointsToRedeem: 0 } : {}),
+                      creditPointsToRedeem: nextPts,
+                      unwrap: true,
+                    });
+                    if (nextEnabled) {
+                      toast.success(`Applying ${nextPts} credit points`, { theme: "dark" });
+                    } else {
+                      toast.info("Credit points removed", { theme: "dark" });
+                    }
+                  } catch (err) {
+                    toast.error(err?.message || "Could not update credit points redemption", { theme: "dark" });
+                  }
+                };
+
+                const handleApplyCreditInput = async () => {
+                  if (!selectedAddressId) return;
+                  const clamped = Math.max(1, Math.min(maxCreditPts, Math.floor(Number(creditInputValue) || 0)));
+                  setCreditInputValue(clamped);
+                  setUseCreditPoints(true);
+                  dispatch(setCreditPointsToRedeem(clamped));
+                  setIsCouponManuallyApplied(false);
+                  dispatch(setCouponCode(""));
+                  setSelectedBadgeOfferId("");
+                  setUseLoyaltyPoints(false);
+                  setPointsSliderValue(0);
+                  dispatch(setLoyaltyPointsToRedeem(0));
+                  try {
+                    await requestQuote({
+                      coupon: null,
+                      badgeOfferId: "",
+                      loyaltyPointsToRedeem: 0,
+                      creditPointsToRedeem: clamped,
+                      unwrap: true,
+                    });
+                    toast.success(`Redeemed ${clamped} credit points`, { theme: "dark" });
+                  } catch (err) {
+                    toast.error(err?.message || "Could not apply credit points", { theme: "dark" });
+                  }
+                };
+
+                return (
+                  <div className="p-4 space-y-3" style={{ background: "#fff", border: "1px solid #d1fae5", borderRadius: 20 }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-black uppercase" style={{ fontSize: 10, color: "#059669", letterSpacing: "0.06em" }}>
+                          Credit Points (Store Credit)
+                        </p>
+                        <p className="text-xs font-bold text-gray-900 mt-0.5">
+                          Use Store Credit (Available: {availCredit} pts = {fmt(availCredit * rupeePerCredit)})
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleToggleCredit}
+                        disabled={loading.quote || (!useCreditPoints && maxCreditPts < 1)}
+                        className="px-3 py-1.5 rounded-xl text-[11px] font-black uppercase cursor-pointer disabled:opacity-50"
+                        style={{
+                          background: useCreditPoints ? "#059669" : "#111",
+                          color: useCreditPoints ? "#fff" : "#34d399",
+                          border: "none",
+                        }}
+                      >
+                        {useCreditPoints ? "Applied ✓" : "Use Credit"}
+                      </button>
+                    </div>
+
+                    {anotherBenefitActive && !useCreditPoints && (
+                      <p className="text-[11px] font-semibold text-amber-700">
+                        Only 1 benefit per order — applying Credit Points will replace your current coupon/offer/loyalty points.
+                      </p>
+                    )}
+
+                    {useCreditPoints && maxCreditPts >= 1 && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          type="number"
+                          min={1}
+                          max={maxCreditPts}
+                          step={1}
+                          value={activeCreditPts}
+                          onChange={(e) => setCreditInputValue(Math.floor(Number(e.target.value) || 0))}
+                          className="w-28 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-bold"
+                        />
+                        <span className="text-[11px] text-gray-500 flex-1">Max: {maxCreditPts} pts</span>
+                        <button
+                          type="button"
+                          onClick={handleApplyCreditInput}
+                          disabled={loading.quote}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-[10px] font-black uppercase cursor-pointer"
+                        >
+                          Update
+                        </button>
+                      </div>
+                    )}
+
+                    {creditDiscountAmt > 0 && (
+                      <p className="text-[11px] font-bold" style={{ color: "#059669" }}>
+                        {quote.creditPointsRedeemed || creditPointsToRedeem} credit pts redeemed — You saved {fmt(creditDiscountAmt)}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {quote?.pointsWillEarnOnCompletion > 0 && (
+                <div className="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+                  <span className="text-xs font-bold text-amber-900">
+                    Points you&apos;ll earn on this order
+                  </span>
+                  <span className="text-xs font-black text-amber-700">
+                    +{quote.pointsWillEarnOnCompletion} pts
+                  </span>
+                </div>
+              )}
 
               {/* Razorpay key error */}
               {paymentMethod === "online" && razorpayKeyError && (

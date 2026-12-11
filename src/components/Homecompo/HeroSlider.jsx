@@ -22,19 +22,36 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 
-import hero1 from '../../assets/hero/hero-1.webp';
-import hero2 from '../../assets/hero/hero-2.webp';
-import hero3 from '../../assets/hero/hero-3.webp';
-import hero4 from '../../assets/hero/hero-4.webp';
-import hero5 from '../../assets/hero/hero-5.webp';
+import heroKitchen from '../../assets/hero/hero-kitchen.jpeg';
+import heroSmartLifeGadgets from '../../assets/hero/hero-smart-life-gadgets.jpg';
+import heroKidsItem from '../../assets/hero/hero-kids-item.jpg';
+import heroStationary from '../../assets/hero/hero-stationary.jpg';
+import heroCleaningHousekeeping from '../../assets/hero/hero-cleaning-housekeeping.jpg';
+import heroSportsFitness from '../../assets/hero/hero-sports-fitness.jpg';
+import heroToursTravels from '../../assets/hero/hero-tours-travels.jpg';
+import heroFashionWorld from '../../assets/hero/hero-fashion-world.jpg';
+import heroGifts from '../../assets/hero/hero-gifts.jpg';
+import heroBeautyPersonalCare from '../../assets/hero/hero-beauty-personal-care.jpg';
+import heroHomeImprovement from '../../assets/hero/hero-home-improvement.jpg';
+import heroCarAccessories from '../../assets/hero/hero-car-accessories.jpg';
+import heroMixItems from '../../assets/hero/hero-mix-items.jpg';
+import heroCustomizeGift from '../../assets/hero/hero-customize-gift.jpg';
 
-/* Same artwork as OWB/banners (1)→(5), served locally so Cloudinary 401 cannot blank the hero. */
 const slides = [
-  { id: 1, image: hero1, alt: 'Offer 1' },
-  { id: 2, image: hero2, alt: 'Offer 2' },
-  { id: 3, image: hero3, alt: 'Offer 3' },
-  { id: 4, image: hero4, alt: 'Offer 4' },
-  { id: 5, image: hero5, alt: 'Offer 5' },
+  { id: 1, image: heroKitchen, alt: 'Home & Kitchen - Smart Living, Better Life' },
+  { id: 2, image: heroSmartLifeGadgets, alt: 'Smart Life Gadgets - Smarter Living, Easier Life' },
+  { id: 3, image: heroKidsItem, alt: 'Kids Item - Toys, Clothing, School, More' },
+  { id: 4, image: heroStationary, alt: 'Stationary - Fuel Your Study & Creativity' },
+  { id: 5, image: heroCleaningHousekeeping, alt: 'Cleaning & Housekeeping Supplies - For a Fresher, Cleaner Home' },
+  { id: 6, image: heroSportsFitness, alt: 'Sports & Fitness - Stay Active, Live Healthier' },
+  { id: 7, image: heroToursTravels, alt: 'Tours & Travels - Make Every Journey Comfortable' },
+  { id: 8, image: heroFashionWorld, alt: 'Fashion World - Style Trends for Every You' },
+  { id: 9, image: heroGifts, alt: 'Gifts - Make Every Occasion Special' },
+  { id: 10, image: heroBeautyPersonalCare, alt: 'Beauty & Personal Care - Self-Care for an Everyday Glow' },
+  { id: 11, image: heroHomeImprovement, alt: 'Home Improvement - Upgrade, Repair, Renovate' },
+  { id: 12, image: heroCarAccessories, alt: 'Car Accessories - Drive in Comfort & Style' },
+  { id: 13, image: heroMixItems, alt: 'Mix Items - Variety of Everyday Essentials' },
+  { id: 14, image: heroCustomizeGift, alt: 'Customize Gift - Personalized Gifting for Every Occasion' },
 ];
 /* ─── Responsive breakpoints ───────────────────────────────── */
 const breakpoints = {

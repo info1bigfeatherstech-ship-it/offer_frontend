@@ -106,11 +106,12 @@ const Field = ({
   type = "text", placeholder, maxLength,
   readOnly = false, loading = false,
   error = null,
+  inputClassName = "text-gray-600",
 }) => (
   <div className="flex flex-col gap-1.5 w-full">
-    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
-      {label}{required && <span className="text-red-400 ml-1">*</span>}
-      {readOnly && <span className="text-gray-300 ml-2 normal-case tracking-normal font-medium">(auto-filled)</span>}
+    <label className="text-[11px] font-black uppercase tracking-widest text-gray-800 ml-1">
+      {label}{required && <span className="text-red-500 ml-1">*</span>}
+      {readOnly && <span className="text-gray-400 ml-2 normal-case tracking-normal font-medium">(auto-filled)</span>}
     </label>
     <div className="relative">
       <input
@@ -122,7 +123,7 @@ const Field = ({
         maxLength={maxLength}
         readOnly={readOnly}
         aria-invalid={Boolean(error)}
-        className={`border-2 rounded-2xl px-5 py-3.5 text-sm font-bold outline-none transition-all w-full
+        className={`border-2 rounded-2xl px-5 py-3.5 text-sm font-medium ${inputClassName} placeholder:text-gray-400 placeholder:font-semibold outline-none transition-all w-full
           ${readOnly
             ? "border-transparent bg-gray-100 text-gray-500 cursor-not-allowed"
             : error
@@ -472,15 +473,87 @@ const AddressCard = ({ address, isDefault, onEdit, onDelete, onSetDefault, isDel
 // ─────────────────────────────────────────────────────────────────────────────
 // AddressFormModal - COMPLETE VERSION WITH EDIT MODE FIX
 // ─────────────────────────────────────────────────────────────────────────────
+const CITY_STATE_FALLBACK = {
+  delhi: "Delhi",
+  "new delhi": "Delhi",
+  "south west delhi": "Delhi",
+  "south delhi": "Delhi",
+  "north delhi": "Delhi",
+  "east delhi": "Delhi",
+  "west delhi": "Delhi",
+  mumbai: "Maharashtra",
+  pune: "Maharashtra",
+  nagpur: "Maharashtra",
+  thane: "Maharashtra",
+  nashik: "Maharashtra",
+  bengaluru: "Karnataka",
+  bangalore: "Karnataka",
+  mysuru: "Karnataka",
+  mysore: "Karnataka",
+  hyderabad: "Telangana",
+  chennai: "Tamil Nadu",
+  coimbatore: "Tamil Nadu",
+  madurai: "Tamil Nadu",
+  kolkata: "West Bengal",
+  howrah: "West Bengal",
+  ahmedabad: "Gujarat",
+  surat: "Gujarat",
+  vadodara: "Gujarat",
+  rajkot: "Gujarat",
+  jaipur: "Rajasthan",
+  jodhpur: "Rajasthan",
+  udaipur: "Rajasthan",
+  lucknow: "Uttar Pradesh",
+  kanpur: "Uttar Pradesh",
+  noida: "Uttar Pradesh",
+  "greater noida": "Uttar Pradesh",
+  ghaziabad: "Uttar Pradesh",
+  varanasi: "Uttar Pradesh",
+  agra: "Uttar Pradesh",
+  gurugram: "Haryana",
+  gurgaon: "Haryana",
+  faridabad: "Haryana",
+  chandigarh: "Chandigarh",
+  bhopal: "Madhya Pradesh",
+  indore: "Madhya Pradesh",
+  patna: "Bihar",
+  ranchi: "Jharkhand",
+  bhubaneswar: "Odisha",
+  guwahati: "Assam",
+  kochi: "Kerala",
+  thiruvananthapuram: "Kerala",
+  dehradun: "Uttarakhand",
+  amritsar: "Punjab",
+  ludhiana: "Punjab",
+  jammu: "Jammu and Kashmir",
+  srinagar: "Jammu and Kashmir",
+  raipur: "Chhattisgarh",
+  visakhapatnam: "Andhra Pradesh",
+  vijayawada: "Andhra Pradesh",
+};
+
 const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
-  const [form, setForm] = useState({ ...EMPTY_FORM, ...initial });
+  const [form, setForm] = useState(() => {
+    const merged = { ...EMPTY_FORM, ...initial };
+    if (!merged.addressLine1 && (merged.houseNumber || merged.building || merged.floor)) {
+      merged.addressLine1 = [merged.houseNumber, merged.building, merged.floor]
+        .filter(Boolean)
+        .join(", ");
+    }
+    if (!merged.addressLine2 && merged.area) {
+      merged.addressLine2 = merged.area;
+    }
+    return merged;
+  });
   const [step, setStep] = useState(1);
   const [formError, setFormError] = useState(null);
   const [fullNameFieldError, setFullNameFieldError] = useState(null);
   const [pincodeLoading, setPincodeLoading] = useState(false);
+  const [stateLoading, setStateLoading] = useState(false);
   const [areaOptions, setAreaOptions] = useState([]);
   const [savedCustomAreas, setSavedCustomAreas] = useState([]);
   const [isPincodeFetched, setIsPincodeFetched] = useState(false);
+  const cityLookupTimerRef = useRef(null);
   const courierUsage = useMemo(() => getCourierStreetUsage(form), [form]);
 
   // On edit mode: if address has pincode, fetch its areas on mount
@@ -490,7 +563,7 @@ const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
     }
   }, [initial?.postalCode]);
 
-  // Lock body scroll
+  // Lock body scroll & clear city lookup timer
   useEffect(() => {
     const sw = window.innerWidth - document.documentElement.clientWidth;
     document.body.style.overflow = "hidden";
@@ -498,7 +571,41 @@ const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
     return () => {
       document.body.style.overflow = "unset";
       document.body.style.paddingRight = "0px";
+      if (cityLookupTimerRef.current) clearTimeout(cityLookupTimerRef.current);
     };
+  }, []);
+
+  const lookupStateFromCity = useCallback(async (cityInput) => {
+    const trimmed = String(cityInput || "").trim();
+    if (trimmed.length < 3) return;
+
+    const fallbackState = CITY_STATE_FALLBACK[trimmed.toLowerCase()];
+    if (fallbackState) {
+      setForm((p) => ({ ...p, state: fallbackState }));
+      return;
+    }
+
+    setStateLoading(true);
+    try {
+      const res = await fetch(
+        `https://api.postalpincode.in/postoffice/${encodeURIComponent(trimmed)}`
+      );
+      const data = await res.json();
+      if (data?.[0]?.Status === "Success" && Array.isArray(data[0].PostOffice)) {
+        const postOffices = data[0].PostOffice;
+        const exactDistrictMatch = postOffices.find(
+          (po) => String(po.District || "").trim().toLowerCase() === trimmed.toLowerCase()
+        );
+        const matchedState = (exactDistrictMatch || postOffices[0])?.State;
+        if (matchedState) {
+          setForm((p) => ({ ...p, state: matchedState }));
+        }
+      }
+    } catch {
+      /* keep user-editable state if lookup fails */
+    } finally {
+      setStateLoading(false);
+    }
   }, []);
 
   const fetchPincodeDetails = async (pincode, isEditMode = false) => {
@@ -572,8 +679,19 @@ const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
       return;
     }
 
+    if (name === "city") {
+      setForm((p) => ({ ...p, city: value }));
+      if (cityLookupTimerRef.current) clearTimeout(cityLookupTimerRef.current);
+      if (value.trim().length >= 3) {
+        cityLookupTimerRef.current = setTimeout(() => {
+          lookupStateFromCity(value);
+        }, 450);
+      }
+      return;
+    }
+
     setForm((p) => ({ ...p, [name]: value }));
-  }, []);
+  }, [lookupStateFromCity]);
 
   const handlePincodeChange = async (value) => {
     if (!/^\d*$/.test(value)) return;
@@ -658,6 +776,10 @@ const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
     setFullNameFieldError(null);
 
     const payload = { ...form };
+    // Wipe-safe: never send empty legacy structured fields (preserves old DB values on edit).
+    ["houseNumber", "building", "floor", "area"].forEach((k) => {
+      if (!String(payload[k] ?? "").trim()) delete payload[k];
+    });
     Object.keys(payload).forEach((k) => {
       if (payload[k] === "") payload[k] = null;
     });
@@ -714,6 +836,7 @@ const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
                   onChange={handleChange} required placeholder="Ravi Kumar"
                   maxLength={MAX_FULL_NAME_LEN}
                   error={fullNameFieldError}
+                  inputClassName="text-gray-900"
                 />
                 <p className={`text-[10px] -mt-3 px-1 ${fullNameFieldError ? "text-red-500" : "text-gray-400"}`}>
                   English letters only — 1 to {MAX_FULL_NAME_WORDS} words (first, middle, last). No numbers or symbols.
@@ -752,90 +875,68 @@ const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
             {/* ── Step 2: Address Details ── */}
             {step === 2 && (
               <div className="space-y-5">
-                <div className="grid grid-cols-2 gap-4">
-                  <Field
-                    label="House / Flat No." name="houseNumber"
-                    value={form.houseNumber} onChange={handleChange}
-                    required placeholder="42B, Tower 5"
-                  />
-                  <Field
-                    label="Floor No." name="floor"
-                    value={form.floor || ""} onChange={handleChange}
-                    placeholder="e.g. 4th Floor"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <Field
-                    label="Building No." name="building"
-                    value={form.building || ""} onChange={handleChange}
-                    placeholder="e.g. Sunrise Apartments"
-                  />
-                  {/* Area Dropdown with + Add Custom Modal */}
-                  <AreaDropdown
-                    value={form.area}
-                    onChange={handleChange}
-                    options={areaOptions}
-                    required
-                    onAddCustom={handleAddCustomArea}
-                    savedCustomAreas={savedCustomAreas}
-                  />
-                </div>
-
                 <Field
-                  label="Landmark" name="landmark"
-                  value={form.landmark} onChange={handleChange}
-                  placeholder="Near City Mall"
-                  maxLength={150}
-                />
-
-                {/* Address Line 1 - Simple text input */}
-                <Field
-                  label={`Address line 1 (min. ${ADDRESS_LINE1_MIN_LEN} characters)`}
+                  label="Address Line 1"
                   name="addressLine1"
                   value={form.addressLine1}
                   onChange={handleChange}
                   required
                   maxLength={ADDRESS_LINE_MAX_LEN}
-                  placeholder="Street And Road Details"
+                  placeholder="House No. / Flat No. / Building Name"
                 />
-                <p className="text-[10px] font-bold text-gray-400 -mt-3 ml-1">
-                  Full street name required (min. {ADDRESS_LINE1_MIN_LEN} characters).
-                </p>
 
                 <Field
-                  label="Address line 2 (optional)"
+                  label="Address Line 2"
                   name="addressLine2"
                   value={form.addressLine2}
                   onChange={handleChange}
+                  required
                   maxLength={ADDRESS_LINE_MAX_LEN}
-                  placeholder="Wing And Apartment Details"
+                  placeholder="Street / Road / Colony / Area / Village"
+                />
+
+                <Field
+                  label="Landmark (Optional)"
+                  name="landmark"
+                  value={form.landmark}
+                  onChange={handleChange}
+                  placeholder="Near School, Temple, Hospital, etc."
+                  maxLength={150}
                 />
 
                 <div className="grid grid-cols-2 gap-4">
-                  {/* City - editable but pre-filled */}
+                  {/* City / District - auto-filled from PIN code, editable */}
                   <Field
-                    label="City" name="city"
-                    value={form.city} onChange={handleChange}
-                    required placeholder="Mumbai"
+                    label="City / District"
+                    name="city"
+                    value={form.city}
+                    onChange={handleChange}
+                    required
+                    placeholder="Auto-filled from PIN code"
                   />
-                  
+
                   {/* Pincode - editable, re-triggers auto-fill */}
                   <Field
-                    label="Pincode" name="postalCode"
+                    label="Pincode"
+                    name="postalCode"
                     value={form.postalCode}
                     onChange={(e) => handlePincodeChange(e.target.value)}
-                    required placeholder="400001" maxLength={6}
+                    required
+                    placeholder="400001"
+                    maxLength={6}
                     loading={pincodeLoading}
                   />
                 </div>
 
-                {/* State - READ ONLY */}
+                {/* State - auto-filled from PIN code & re-auto-filled when City is edited */}
                 <Field
-                  label="State" name="state"
-                  value={form.state} onChange={handleChange}
-                  required placeholder="Maharashtra"
-                  readOnly={false}
+                  label="State"
+                  name="state"
+                  value={form.state}
+                  onChange={handleChange}
+                  required
+                  placeholder="Auto-filled from PIN / City"
+                  loading={stateLoading}
                 />
               </div>
             )}
@@ -888,7 +989,7 @@ const AddressFormModal = ({ initial, onSubmit, onClose, isSaving, error }) => {
                   <p className="text-[10px] font-black uppercase tracking-widest text-amber-500 mb-3">Delivery Summary</p>
                   <p className="text-sm font-black text-gray-900">{form.fullName}</p>
                   <p className="text-xs text-gray-500 font-medium">
-                    {[form.houseNumber, form.building, form.floor, form.area, form.landmark, form.addressLine1, form.addressLine2]
+                    {[form.addressLine1, form.addressLine2, form.landmark, form.houseNumber, form.building, form.floor, form.area]
                       .filter(Boolean).join(", ")}
                   </p>
                   <p className="text-xs font-bold text-gray-700">

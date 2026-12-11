@@ -36,7 +36,7 @@ const LabelSettingsTab = () => {
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewError, setPreviewError] = useState(null);
   const [previewScale, setPreviewScale] = useState(1);
-  const [pickupIdentity, setPickupIdentity] = useState({ name: "", source: "" });
+  const [pickupIdentity, setPickupIdentity] = useState({ name: "", source: "", warehouseName: "" });
   const [logoUploading, setLogoUploading] = useState(false);
   const [logoRemoving, setLogoRemoving] = useState(false);
   const [logoError, setLogoError] = useState(null);
@@ -79,6 +79,7 @@ const LabelSettingsTab = () => {
       setPickupIdentity({
         name: res.data.data.pickupIdentity?.name || "",
         source: res.data.data.pickupIdentity?.source || "",
+        warehouseName: res.data.data.pickupIdentity?.warehouseName || "",
       });
     } catch (e) {
       setFetchError(e.response?.data?.message || e.message || "Could not load label settings");
@@ -187,6 +188,7 @@ const LabelSettingsTab = () => {
         setPickupIdentity({
           name: res.data.data.pickupIdentity.name || "",
           source: res.data.data.pickupIdentity.source || "",
+          warehouseName: res.data.data.pickupIdentity.warehouseName || "",
         });
       }
     } catch (e) {
@@ -251,6 +253,7 @@ const LabelSettingsTab = () => {
         setPickupIdentity({
           name: res.data.data.pickupIdentity.name || "",
           source: res.data.data.pickupIdentity.source || "",
+          warehouseName: res.data.data.pickupIdentity.warehouseName || "",
         });
       }
     } catch (e) {
@@ -478,25 +481,22 @@ const LabelSettingsTab = () => {
             <Toggle checked={s.pickup.showPickupAddress} label="Pickup address" onChange={(v) => patch("pickup", "showPickupAddress", v)} />
             <Toggle checked={s.pickup.showPickupPhone} label="Pickup phone number" onChange={(v) => patch("pickup", "showPickupPhone", v)} />
             <Toggle checked={s.pickup.showGstin} label="GSTIN" onChange={(v) => patch("pickup", "showGstin", v)} />
-            {pickupIdentity.source === "shipmozo" ? (
-              <p className="col-span-full rounded-md bg-slate-50 px-3 py-2 text-xs text-gray-600">
-                Shipped By name comes from your Shipmozo warehouse
-                {pickupIdentity.name ? `: ${pickupIdentity.name}` : ""}. It is not editable here.
-              </p>
-            ) : (
-              <label className="col-span-full text-sm text-gray-600">
-                Shipped By name
-                <input
-                  className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
-                  placeholder="Name printed under Shipped By"
-                  value={s.pickup.sellerName || ""}
-                  onChange={(e) => patch("pickup", "sellerName", e.target.value)}
-                />
-                <span className="mt-1 block text-[11px] text-gray-400">
-                  Not coming from Shipmozo warehouse, so you can set it here.
-                </span>
-              </label>
-            )}
+            <label className="col-span-full text-sm text-gray-600">
+              Shipped By name
+              <input
+                className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+                placeholder="Leave blank to print address only (no name)"
+                value={s.pickup.sellerName || ""}
+                onChange={(e) => patch("pickup", "sellerName", e.target.value)}
+              />
+              <span className="mt-1 block text-[11px] text-gray-400">
+                Admin-controlled. Whatever you type prints under &quot;Shipped By&quot;.
+                Leave blank for address only — warehouse names are not auto-printed.
+                {pickupIdentity.warehouseName || pickupIdentity.name
+                  ? ` Warehouse reference: ${pickupIdentity.warehouseName || pickupIdentity.name}.`
+                  : ""}
+              </span>
+            </label>
             <input
               className="col-span-full rounded-md border border-gray-200 px-3 py-2 text-sm"
               placeholder="GSTIN"

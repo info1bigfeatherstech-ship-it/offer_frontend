@@ -2,6 +2,7 @@ import { lazy } from "react";
 
 const OrderTab = lazy(() => import("./OrderTab"));
 const SameDayOrdersPanel = lazy(() => import("./SameDayOrdersPanel"));
+const DropshipOrderTab = lazy(() => import("../DROPSHIPPER_TAB/DropshipOrderTab"));
 
 export const ORDERS_TAB_REGISTRY = [
   {
@@ -16,5 +17,11 @@ export const ORDERS_TAB_REGISTRY = [
     icon: "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
     component: SameDayOrdersPanel,
     hideForPackingViewer: true,
+  },
+  {
+    id: "dropship",
+    label: "Dropship",
+    icon: "M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4",
+    component: DropshipOrderTab,
   },
 ];

@@ -143,10 +143,10 @@ export default function ContactUs() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-50 font-sans">
+    <div className="min-h-screen bg-gray-50">
       <style>{`
-        .contact-root { font-family: 'DM Sans', sans-serif; }
-        .font-display { font-family: 'Syne', sans-serif; }
+        .contact-root { font-family: var(--font-display); }
+        .font-display { font-family: var(--font-display); }
         @keyframes slideUp {
           from { opacity: 0; transform: translateY(24px); }
           to   { opacity: 1; transform: translateY(0); }

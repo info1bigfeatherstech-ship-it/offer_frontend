@@ -1,4 +1,4 @@
-import React, { useCallback, memo, useState, useRef, useEffect } from 'react';
+import React, { useCallback, memo, useState, useRef, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { forceLogout } from '../REDUX_FEATURES/REDUX_SLICES/authSlice';
 import {
@@ -12,13 +12,13 @@ import {
   Search, User, Heart, ShoppingCart, Menu, X, Mail, Clock, Bell,
   ChevronRight, ChevronDown, LayoutGrid, Home, Flame, Package, Tag, Ticket, HeadphonesIcon,
   Smartphone, ChefHat, Shirt, Dumbbell, Plane, Book, Baby, Car, Box, Gift,
-  MapPin, LogOut, UserCircle, Settings, Sparkles, Gem, TrendingUp, Star, Zap
+  MapPin, LogOut, UserCircle, Settings, Sparkles, Gem, TrendingUp, Star, Zap, Award
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { scrollWindowToTop } from '../../utils/scrollWindowToTop';
 import homeIcon from "../../assets/home (2).png";
 import audio from "../../assets/headphone.png";
-import navLogo from "../../assets/nav-logo.jpg";
+import navLogo from "../../assets/owb logo video new final.mp4";
 import arrivals from "../../assets/nav-arrived.svg";
 import SaleIcon from "../../assets/nav-sale.svg";
 import deal from "../../assets/nav-deal.svg";
@@ -33,6 +33,18 @@ import MobileBottomNav from './Mobilebottomnav';
 import NotificationBellIcon from './NotificationBellIcon';
 import NotificationsModal from './NotificationsModal';
 import { useGetUnreadNotificationCountQuery } from '../REDUX_FEATURES/REDUX_SLICES/notificationsApi';
+import ShinyText from '../ui/ShinyText';
+import Marquee from '../ui/Marquee';
+import useTypewriterPlaceholder from '../../hooks/useTypewriterPlaceholder';
+import {
+  TodaysDealIcon,
+  JustArrivedIcon,
+  FestivalSaleIcon,
+  BulkIcon,
+  CustomizeGiftIcon,
+} from './NavAnimatedIcons';
+import { ProfileTierCornerBadge, ProfileTierPill } from './LoyaltyTierBadge';
+import { getMyLoyaltyBadge } from '../../SERVICES/loyaltyReferralApi';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sub-Components
@@ -40,6 +52,8 @@ import { useGetUnreadNotificationCountQuery } from '../REDUX_FEATURES/REDUX_SLIC
 
 const FABUNIQO_PROMO_URL = 'https://fabuniqo.com';
 const FABUNIQO_COUPON_CODE = 'BABA10';
+/** Min gap between loyalty-badge refetches on tab visibility (ms). */
+const BADGE_REFETCH_TTL_MS = 3 * 60 * 1000;
 
 /**
  * Fabuniqo jewellery promo — pill + clickable coupon popover.
@@ -179,9 +193,9 @@ const HeaderContactLink = memo(function HeaderContactLink() {
   return (
     <Link
       to="/contact"
-      className="group relative flex items-center gap-1.5 xl:gap-2 shrink-0 px-2 xl:px-3 py-2 rounded-2xl transition-all duration-200 hover:bg-gray-50 whitespace-nowrap"
+      className="group relative flex items-center gap-1.5 xl:gap-2 shrink-0 px-2 xl:px-3 py-2 rounded-2xl transition-all duration-200 hover:bg-amber-500/10 whitespace-nowrap"
     >
-      <div className="flex-shrink-0 w-8 h-8 xl:w-9 xl:h-9 flex items-center justify-center rounded-xl bg-gray-50 group-hover:bg-white group-hover:scale-105 transition-all duration-200">
+      <div className="flex-shrink-0 w-8 h-8 xl:w-9 xl:h-9 flex items-center justify-center rounded-xl group-hover:scale-105 transition-all duration-200">
         <img src={audio} alt="Contact" className="w-5 h-5 xl:w-7 xl:h-7 object-contain" />
       </div>
       <span className="hidden xl:inline font-semibold text-zinc-900 group-hover:text-[#F7A221] text-xs xl:text-sm tracking-wide transition-colors">
@@ -206,8 +220,9 @@ const ActionIcon = memo(({ item, onClick, isLoggedIn }) => (
     onClick={onClick}
     className="flex flex-col items-center cursor-pointer relative group text-black hover:text-[#F7A221] transition-colors min-w-[40px] xl:min-w-[50px]"
   >
-    <div className="p-1 lg:p-1.5 xl:p-2 rounded-xl group-hover:bg-gray-50 group-hover:scale-110 transition-all duration-300">
+    <div className="p-1 lg:p-1.5 xl:p-2 rounded-xl group-hover:bg-gray-50 group-hover:scale-110 transition-all duration-300 relative">
       {item.icon}
+      {item.cornerBadge}
     </div>
     {item.count !== undefined && (
       <span className={`absolute top-0 right-0 lg:right-1 xl:top-1 xl:right-2 ${item.badge} text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center border-2 border-white font-bold shadow-sm group-hover:animate-bounce`}>
@@ -221,18 +236,20 @@ const ActionIcon = memo(({ item, onClick, isLoggedIn }) => (
 ));
 
 // ── User Account Dropdown ─────────────────────────────────────────────────────
-const UserAccountDropdown = ({ user, onLogout, onClose, dropdownRef, onOpenNotifications, unreadCount = 0 }) => {
+const UserAccountDropdown = ({ user, badge = null, onLogout, onClose, dropdownRef, onOpenNotifications, unreadCount = 0 }) => {
   const navigate = useNavigate();
 
   const menuItems = [
     { icon: <UserCircle size={16} />, label: 'My Profile', path: '/account/userprofile' },
     { icon: <Heart size={16} />, label: 'My Wishlist', path: '/account/userwishlist' },
     { icon: <ShoppingCart size={16} />, label: 'My Orders', path: '/account/userorders' },
+    // { icon: <Award size={16} />, label: 'Loyalty Badges', path: '/account/badges' },
     {
       icon: <Bell size={16} />,
       label: unreadCount > 0 ? `Notifications (${unreadCount > 9 ? '9+' : unreadCount})` : 'Notifications',
       action: 'notifications'
-    }
+    },
+    { icon: <Package size={16} />, label: 'Become a Dropshipper', path: '/become-dropshipper' },
   ];
 
   return (
@@ -241,7 +258,10 @@ const UserAccountDropdown = ({ user, onLogout, onClose, dropdownRef, onOpenNotif
       className="absolute top-full right-0 mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[500] animate-slideDown"
     >
       <div className="bg-gradient-to-r from-[#F7A221]/10 to-transparent p-4 border-b">
-        <p className="text-xs text-gray-500 mb-1">Welcome back,</p>
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <p className="text-xs text-gray-500">Welcome back,</p>
+          <ProfileTierPill user={user} badge={badge} />
+        </div>
         <p className="font-black text-black text-lg truncate">{user?.name || user?.email}</p>
         <p className="text-xs text-gray-500 mt-1 truncate">{user?.email}</p>
       </div>
@@ -273,6 +293,58 @@ const UserAccountDropdown = ({ user, onLogout, onClose, dropdownRef, onOpenNotif
           <LogOut size={16} className="text-red-500 group-hover:scale-110 transition-transform" />
           <span className="text-sm font-bold text-red-600">Logout</span>
         </button>
+      </div>
+    </div>
+  );
+};
+
+// ── Guest Account Dropdown (not logged in) ────────────────────────────────────
+const GuestAccountDropdown = ({ onLogin, onClose, dropdownRef }) => {
+  const navigate = useNavigate();
+
+  return (
+    <div
+      ref={dropdownRef}
+      className="absolute top-full right-0 mt-2 w-60 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[500] animate-slideDown"
+    >
+      <div className="bg-gradient-to-r from-[#F7A221]/10 to-transparent px-4 py-3 border-b border-gray-100">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Welcome</p>
+        <p className="text-sm font-black text-gray-900">Choose how to continue</p>
+      </div>
+      <div className="p-2 space-y-1">
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onLogin?.();
+          }}
+          className="w-full px-3.5 py-2.5 flex items-center gap-3 hover:bg-orange-50 rounded-xl transition-colors text-left group"
+        >
+          <span className="text-gray-600 group-hover:text-[#F7A221] transition-colors">
+            <UserCircle size={18} />
+          </span>
+          <div>
+            <p className="text-sm font-bold text-gray-800 group-hover:text-black">Login</p>
+            <p className="text-[11px] text-gray-500">Customer account sign in</p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            navigate('/become-dropshipper');
+          }}
+          className="w-full px-3.5 py-2.5 flex items-center gap-3 hover:bg-orange-50 rounded-xl transition-colors text-left group"
+        >
+          <span className="text-gray-600 group-hover:text-[#F7A221] transition-colors">
+            <Package size={18} />
+          </span>
+          <div>
+            <p className="text-sm font-bold text-gray-800 group-hover:text-black">Become a Dropshipper</p>
+            <p className="text-[11px] text-gray-500">Apply &amp; sell with us</p>
+          </div>
+        </button> 
       </div>
     </div>
   );
@@ -320,7 +392,7 @@ const LocationDisplay = ({ isLoggedIn, onOpenAuth, userAddress }) => {
   }, [isLoggedIn, userAddress]);
 
   return (
-    <div className="hidden xl:flex items-center gap-3 bg-white cursor-pointer hover:bg-gray-50 px-3 py-2 rounded-xl transition-all hover:border-gray-300 group">
+    <div className="hidden xl:flex items-center gap-3 cursor-pointer hover:bg-amber-500/10 px-3 py-2 rounded-xl transition-all group">
       <MapPin size={20} className="text-red-500 animate-bounce" />
       <div onClick={handleAddress} className="flex flex-col w-44 overflow-hidden">
         <span className="text-[10px] text-gray-500 font-semibold uppercase leading-none">Deliver to</span>
@@ -421,8 +493,8 @@ const NavItemWithDropdown = ({ link, topCategories, bottomCategories }) => {
           font-bold text-[9px] xl:text-[11px] 2xl:text-xs uppercase tracking-wide
           transition-all duration-200
           ${isOpen
-            ? 'bg-[#F7A221] text-white'
-            : 'bg-[#F7A221]/10 text-[#c27c00] hover:bg-[#F7A221] hover:text-white'
+            ? 'bg-[#F7A221]/35 text-black'
+            : 'bg-[#F7A221]/25 text-black hover:bg-[#F7A221]/40 hover:text-black'
           }
         `}
       >
@@ -457,9 +529,40 @@ const ImageIcon = ({ src, alt, className = "w-10 h-10", animation = "animate-bou
   />
 );
 
-const NavLogo = ({ className }) => (
-  <img src={navLogo} alt="Offer Wale Baba" className={className} />
-);
+const NavLogo = ({ className }) => {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.muted = true;
+    el.defaultMuted = true;
+    if (el.paused) {
+      el.play().catch(() => {});
+    }
+  }, []);
+
+  return (
+    <video
+      ref={videoRef}
+      src={navLogo}
+      autoPlay
+      loop
+      muted
+      playsInline
+      preload="auto"
+      onCanPlay={(e) => {
+        const el = e.currentTarget;
+        el.muted = true;
+        if (el.paused) {
+          el.play().catch(() => {});
+        }
+      }}
+      aria-label="Offer Wale Baba"
+      className={`mix-blend-multiply contrast-[1.18] [transform:translateZ(0)] ${className}`}
+    />
+  );
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Navbar
@@ -509,6 +612,61 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
     }
   }, [dispatch, allCategories.length]);
 
+  const [currentBadge, setCurrentBadge] = useState(null);
+
+  const currentUserId = user?._id || user?.id || null;
+
+  // Throttle loyalty-badge refetch on tab focus so visibility churn cannot
+  // burn account/write rate-limit budgets during normal browsing.
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setCurrentBadge(null);
+      return undefined;
+    }
+    let cancelled = false;
+    let lastFetchedAt = 0;
+    let inFlight = false;
+    setCurrentBadge(null);
+
+    const loadBadge = ({ force = false } = {}) => {
+      if (cancelled || inFlight) return;
+      const now = Date.now();
+      if (!force && lastFetchedAt > 0 && now - lastFetchedAt < BADGE_REFETCH_TTL_MS) {
+        return;
+      }
+      inFlight = true;
+      getMyLoyaltyBadge()
+        .then((res) => {
+          if (cancelled) return;
+          lastFetchedAt = Date.now();
+          if (res?.settings?.enabled === false) {
+            setCurrentBadge(null);
+            return;
+          }
+          setCurrentBadge(res?.currentBadge || null);
+        })
+        .catch(() => {
+          if (!cancelled) setCurrentBadge(null);
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+
+    loadBadge({ force: true });
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadBadge({ force: false });
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isLoggedIn, currentUserId]);
+
   const activeCategories = allCategories.filter(cat => cat.status === 'active');
   const half = Math.ceil(activeCategories.length / 2);
 
@@ -524,6 +682,41 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
     label: cat.name,
     path: `/category/${cat.slug || cat.name.toLowerCase().replace(/\s+/g, '-')}`
   }));
+
+  // Typewriter placeholder cycling through categories (starts with Home & Kitchen, Baby items, etc.)
+  const categoryNamesForSearch = useMemo(() => {
+    const defaultPriority = [
+      'Home & Kitchen',
+      'Baby Items & Toys',
+      'Electronics & Gadgets',
+      'Jewellery & Accessories',
+      'Home Decor',
+      'Kitchen & Dining',
+      'Travel & Outdoor',
+      'Sports & Fitness',
+      'Stationery & Office',
+      'Gifts & Lifestyle',
+    ];
+    if (!activeCategories || activeCategories.length === 0) return defaultPriority;
+    const names = activeCategories.map((c) => c.name).filter(Boolean);
+    const kitchenHome = [];
+    const babyToys = [];
+    const others = [];
+    names.forEach((name) => {
+      const lower = name.toLowerCase();
+      if (lower.includes('kitchen') || lower.includes('home')) {
+        kitchenHome.push(name);
+      } else if (lower.includes('baby') || lower.includes('toy')) {
+        babyToys.push(name);
+      } else {
+        others.push(name);
+      }
+    });
+    const combined = [...kitchenHome, ...babyToys, ...others];
+    return combined.length > 0 ? combined : defaultPriority;
+  }, [activeCategories]);
+
+  const searchPlaceholder = useTypewriterPlaceholder(categoryNamesForSearch);
 
   // Fetch user address when logged in with a valid ecomm customer session
   useEffect(() => {
@@ -587,8 +780,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
   }, [location.pathname, location.hash]);
 
   const handleAccountClick = () => {
-    if (isLoggedIn) setIsAccountDropdownOpen(!isAccountDropdownOpen);
-    else onOpenAuth();
+    setIsAccountDropdownOpen((prev) => !prev);
   };
 
   const handleWishlist = () => {
@@ -599,6 +791,9 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
   const actionIcons = [
     {
       icon: <User size={20} />,
+      cornerBadge: isLoggedIn ? (
+        <ProfileTierCornerBadge user={user} badge={currentBadge} className="absolute -top-0.5 -right-0.5" />
+      ) : null,
       label: isLoggedIn ? (user?.name?.split(' ')[0]?.slice(0, 6) || "Hi") : "Login",
       onClick: handleAccountClick,
     },
@@ -611,44 +806,37 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
     {
       label: "Today's Deal",
       path: "/today-arrival#tagProducts-top",
-      icon: <ImageIcon src={deal} alt="Deal" animation="animate-swing" />,
+      icon: <TodaysDealIcon className="w-6 h-6 xl:w-8 xl:h-8 2xl:w-9 2xl:h-9" />,
     },
     {
       label: "Just Arrived",
       path: "/#best-sellers",
-      icon: (
-        <ImageIcon
-          src={arrivals}
-          alt="Just Arrived"
-          animation="animate-float"
-          className="object-center"
-        />
-      ),
+      icon: <JustArrivedIcon className="w-6 h-6 xl:w-8 xl:h-8 2xl:w-9 2xl:h-9" />,
     },
     {
       label: "Festival Sale is Live",
       shortLabel: "Festive Sale is Live",
       path: "/on-sale#tagProducts-top",
-      icon: <ImageIcon src={SaleIcon} alt="Festival Sale is Live" animation="animate-flicker" />,
+      icon: <FestivalSaleIcon className="w-6 h-6 xl:w-8 xl:h-8 2xl:w-9 2xl:h-9" />,
     },
     {
       label: "Bulk",
       path: "/bulk",
-      icon: <ImageIcon src={bulkIcon} alt="Bulk" animation="animate-bounce-soft" />,
+      icon: <BulkIcon className="w-6 h-6 xl:w-8 xl:h-8 2xl:w-9 2xl:h-9" />,
     },
     {
       label: "Customize Gift",
       path: "/customize-gift",
-      icon: <ImageIcon src={giftIcon} alt="Customize Gift" animation="animate-float" />,
+      icon: <CustomizeGiftIcon className="w-6 h-6 xl:w-8 xl:h-8 2xl:w-9 2xl:h-9" />,
     },
   ];
 
   return (
     <>
       {/* ── Top Info Bar (tablet + desktop) ─────────────────────────────────── */}
-      <div className="bg-black text-white py-2 lg:py-3 px-4 hidden md:block border-b border-white/10">
-        <div className="container mx-auto flex justify-between items-center text-[10px] lg:text-[11px] font-bold uppercase tracking-wider">
-          <div className="flex items-center gap-4 lg:gap-8 z-99">
+      <div className="bg-black text-white py-2 lg:py-2.5 px-4 hidden md:block border-b border-white/10 overflow-hidden">
+        <div className="container mx-auto flex items-center justify-between text-[10px] lg:text-[11px] font-bold uppercase tracking-wider gap-4">
+          <div className="flex items-center gap-4 shrink-0 z-10">
             <a
               href="mailto:support.offerwalebaba@gmail.com"
               className="flex items-center gap-2 hover:text-[#F7A221] cursor-pointer transition-colors group"
@@ -656,30 +844,53 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
               <Mail size={12} className="text-[#F7A221] group-hover:scale-110" /> support.offerwalebaba@gmail.com
             </a>
           </div>
-          <div className="flex items-center gap-2 lg:gap-4">
+
+          {/* Marquee ticker going right to left */}
+          <div className="flex-1 overflow-hidden min-w-0 px-4 select-text">
+            <Marquee
+              speed={22}
+              pauseOnHover={true}
+              gap="gap-6"
+              items={[
+                <span className="flex items-center gap-1.5 text-white whitespace-nowrap select-text cursor-text">
+                  <span>Refer & Earn –</span>
+                  <span className="text-yellow-300 font-extrabold">Get Exciting Discounts</span>
+                </span>,
+                <span className="flex items-center gap-1.5 text-white whitespace-nowrap select-text cursor-text">
+                  <span>Earn Loyalty Points &</span>
+                  <span className="text-yellow-300 font-extrabold">Redeem Them for Discounts</span>
+                </span>,
+                <span className="flex items-center gap-1.5 text-white whitespace-nowrap select-text cursor-text">
+                  <span>Shop More,</span>
+                  <span className="text-yellow-300 font-extrabold">Enjoy Exclusive Travel Benefits</span>
+                </span>,
+              ]}
+            />
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 z-10 text-white/80">
             <Clock size={12} className="text-[#F7A221] animate-pulse" />
-            <span className="text-white/90 hidden lg:inline">Pan India Delivery • 24/7 Support</span>
-            <span className="text-white/90 lg:hidden">24/7 Support</span>
+            <span className="hidden xl:inline">24/7 Support</span>
           </div>
         </div>
       </div>
 
       {/* ── Sticky Header ───────────────────────────────────────────────────── */}
-      <header data-owb-site-nav="true" className="bg-white sticky top-0 z-50 shadow-lg overflow-x-clip relative">
+      <header data-owb-site-nav="true" className="bg-[#FFFBEB] sticky top-0 z-50 shadow-lg overflow-x-clip relative">
         <div className="container mx-auto px-3 sm:px-4">
 
           {/* ══ MOBILE LAYOUT (lg:hidden) ════════════════════════════════════ */}
           <div className="lg:hidden">
-            <div className="relative flex min-w-0 flex-nowrap items-center gap-1.5 py-2.5 sm:gap-2 sm:py-3 md:py-4 border-b border-gray-100">
+            <div className="relative flex min-w-0 flex-nowrap items-center gap-1 py-0.5 sm:gap-2 sm:py-1 md:py-1.5 border-b border-gray-100">
 
               {/* Logo */}
               <Link
                 to="/"
                 aria-label="Offer Wale Baba home"
                 onClick={handleHomeClick}
-                className="inline-flex h-14 w-14 sm:h-16 sm:w-16 md:h-[4.5rem] md:w-[4.5rem] shrink-0 items-center justify-center self-center z-[1]"
+                className="inline-flex h-[7.75rem] w-[7.75rem] sm:h-[8.5rem] sm:w-[8.5rem] md:h-[9.5rem] md:w-[9.5rem] -my-2 shrink-0 items-center justify-center self-center"
               >
-                <NavLogo className="block max-h-[88%] max-w-[88%] h-auto w-auto object-contain object-center pointer-events-none" />
+                <NavLogo className="block h-full w-full object-contain object-center pointer-events-none" />
               </Link>
 
               {/* Search — phones: centered between logo and right actions */}
@@ -708,10 +919,10 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
               <div className="hidden md:flex flex-1 items-center relative max-w-md mx-2">
                 <input
                   type="text"
-                  placeholder="Search products, brands & more..."
+                  placeholder={searchPlaceholder}
                   onClick={handleSearchFocus}
                   readOnly
-                  className="w-full py-2.5 pl-10 pr-[5.5rem] rounded-xl text-black focus:outline-none bg-gray-100 border-2 border-transparent focus:border-[#F7A221] focus:bg-white transition-all font-bold text-xs cursor-pointer truncate placeholder:text-gray-400 placeholder:font-semibold"
+                  className="w-full py-2.5 pl-10 pr-[5.5rem] rounded-xl text-black focus:outline-none bg-transparent border border-black/15 focus:border-[#F7A221] transition-all font-bold text-xs cursor-pointer truncate placeholder:text-gray-500 placeholder:font-semibold"
                 />
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={18} />
                 <button
@@ -734,7 +945,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                     {isLoggedIn ? (user?.name?.split(' ')[0]?.slice(0, 6) || "Hi") : "Login"}
                   </span>
                   {isLoggedIn && (
-                    <div className="absolute -top-0.5 -right-0.5 w-2 h-2 md:w-2.5 md:h-2.5 bg-green-500 rounded-full animate-pulse" />
+                    <ProfileTierCornerBadge user={user} badge={currentBadge} className="absolute -top-1 -right-1" />
                   )}
                 </div>
 
@@ -783,11 +994,19 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                 {isLoggedIn && isAccountDropdownOpen && (
                   <UserAccountDropdown
                     user={user}
+                    badge={currentBadge}
                     onLogout={handleLogout}
                     onClose={() => setIsAccountDropdownOpen(false)}
                     dropdownRef={accountDropdownMobileRef}
                     onOpenNotifications={openNotifications}
                     unreadCount={unreadCount}
+                  />
+                )}
+                {!isLoggedIn && isAccountDropdownOpen && (
+                  <GuestAccountDropdown
+                    onLogin={onOpenAuth}
+                    onClose={() => setIsAccountDropdownOpen(false)}
+                    dropdownRef={accountDropdownMobileRef}
                   />
                 )}
               </div>
@@ -818,7 +1037,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
           <div className="hidden lg:flex items-center justify-between lg:gap-3 xl:gap-6 2xl:gap-8 h-24">
 
             {/* Keeps first-row layout; actual logo is overlaid across both header rows */}
-            <div className="w-[110px] xl:w-[140px] 2xl:w-[175px] shrink-0" aria-hidden="true" />
+            <div className="w-[124px] xl:w-[160px] 2xl:w-[205px] shrink-0" aria-hidden="true" />
 
             {/* Location */}
             <LocationDisplay isLoggedIn={isLoggedIn} onOpenAuth={onOpenAuth} userAddress={userAddress} />
@@ -827,8 +1046,8 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
             <div className="flex-1 lg:max-w-sm xl:max-w-lg 2xl:max-w-xl relative min-w-0">
               <input
                 type="text"
-                placeholder="Search products, brands & more..."
-                className="w-full lg:py-3 xl:py-3.5 pl-10 xl:pl-12 pr-[5.75rem] xl:pr-[6.75rem] 2xl:pr-28 rounded-2xl text-black focus:outline-none bg-gray-100 border-2 border-transparent focus:border-[#F7A221] focus:bg-white transition-all font-bold lg:text-xs xl:text-sm truncate placeholder:text-gray-400 placeholder:font-semibold"
+                placeholder={searchPlaceholder}
+                className="w-full lg:py-3 xl:py-3.5 pl-10 xl:pl-12 pr-[5.75rem] xl:pr-[6.75rem] 2xl:pr-28 rounded-2xl text-black focus:outline-none bg-transparent border border-black/15 focus:border-[#F7A221] transition-all font-bold lg:text-xs xl:text-sm truncate placeholder:text-gray-500 placeholder:font-semibold"
                 onClick={handleSearchFocus}
                 readOnly
               />
@@ -864,11 +1083,19 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
               {isLoggedIn && isAccountDropdownOpen && (
                 <UserAccountDropdown
                   user={user}
+                  badge={currentBadge}
                   onLogout={handleLogout}
                   onClose={() => setIsAccountDropdownOpen(false)}
                   dropdownRef={accountDropdownDesktopRef}
                   onOpenNotifications={openNotifications}
                   unreadCount={unreadCount}
+                />
+              )}
+              {!isLoggedIn && isAccountDropdownOpen && (
+                <GuestAccountDropdown
+                  onLogin={onOpenAuth}
+                  onClose={() => setIsAccountDropdownOpen(false)}
+                  dropdownRef={accountDropdownDesktopRef}
                 />
               )}
             </div>
@@ -881,7 +1108,7 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
             <div className="flex items-center gap-1 xl:gap-2 2xl:gap-4 py-1.5 xl:py-2 min-w-0">
 
               {/* Matches live: keep Home off the far left, under the logo column */}
-              <div className="w-[96px] xl:w-[128px] 2xl:w-[175px] shrink-0" aria-hidden="true" />
+              <div className="w-[124px] xl:w-[160px] 2xl:w-[205px] shrink-0" aria-hidden="true" />
 
               {/* Left Zone: Home + All Categories */}
               <div className="flex items-center gap-0.5 xl:gap-2 shrink-0 min-w-0">
@@ -919,12 +1146,24 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
                     key={idx}
                     to={link.path}
                     title={link.label}
-                    className="min-w-0 flex-1 xl:flex-none max-w-[4.85rem] xl:max-w-none
+                    className="relative min-w-0 flex-1 xl:flex-none max-w-[5.2rem] xl:max-w-none
                                flex flex-col xl:flex-row items-center justify-center
-                               px-0.5 xl:px-1 2xl:px-2 py-1 xl:py-1.5 2xl:py-2
+                               px-1 xl:px-2 2xl:px-3 py-1 xl:py-1.5 2xl:py-2
                                gap-0 xl:gap-1 2xl:gap-1.5
-                               hover:bg-gray-50 rounded-lg xl:rounded-xl transition-all duration-200 group"
+                               hover:bg-amber-100/60 rounded-lg xl:rounded-xl transition-all duration-200 group"
                   >
+                    {link.label === "Festival Sale is Live" && (
+                      <span className="absolute top-1 right-1 flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                      </span>
+                    )}
+                    {link.label === "Bulk" && (
+                      <span className="absolute top-1 right-1 flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                      </span>
+                    )}
                     <div
                       className={
                         link.label === "Just Arrived"
@@ -961,15 +1200,15 @@ const Navbar = ({ searchQuery, setSearchQuery, isMenuOpen, setIsMenuOpen, isLogg
         </nav>
 
         {/* Desktop logo: centered in the full header (search row + Home row) */}
-        <div className="pointer-events-none absolute inset-0 z-[2] hidden lg:block">
+        <div className="pointer-events-none absolute inset-0 hidden lg:block">
           <div className="container mx-auto flex h-full px-4">
             <Link
               to="/"
               aria-label="Offer Wale Baba home"
               onClick={handleHomeClick}
-              className="pointer-events-auto flex h-full w-[96px] xl:w-[128px] 2xl:w-[175px] shrink-0 items-center justify-center"
+              className="pointer-events-auto flex h-full w-[124px] xl:w-[160px] 2xl:w-[205px] shrink-0 items-center justify-center"
             >
-              <NavLogo className="block h-auto w-auto max-h-[72%] max-w-[90%] -translate-y-3 xl:-translate-y-4 object-contain object-center" />
+              <NavLogo className="block h-[96%] w-full -translate-y-1 object-contain object-center" />
             </Link>
           </div>
         </div>

@@ -5,6 +5,7 @@ import {
   useGetAdminReturnRequestDetailQuery,
   useGetAdminReturnRequestsQuery,
   useInitiateAdminReturnRefundMutation,
+  useGrantAdminReturnCreditPointsMutation,
   useAdminReturnReversePickupRetryMutation,
   useAdminReturnReversePickupSyncMutation,
   useAdminReturnReversePickupInitiateMutation,
@@ -40,6 +41,9 @@ export default function ReturnsRefundsTab() {
   const detail = useGetAdminReturnRequestDetailQuery(selectedOrderId, { skip: !selectedOrderId });
   const [decideReturn, decideState] = useDecideAdminReturnRequestMutation();
   const [initiateRefund, refundState] = useInitiateAdminReturnRefundMutation();
+  const [grantCreditPoints, creditState] = useGrantAdminReturnCreditPointsMutation();
+  const [creditAmountInput, setCreditAmountInput] = useState("");
+  const [creditNoteInput, setCreditNoteInput] = useState("");
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
@@ -90,6 +94,19 @@ export default function ReturnsRefundsTab() {
 
   const rows = data?.data || [];
   const selected = detail.data?.order || null;
+  const settlementOptions = detail.data?.settlementOptions || null;
+  const creditEligible = settlementOptions?.creditPointsEligible || null;
+  const settlementType = selected?.returnInfo?.settlementType || null;
+
+  useEffect(() => {
+    if (creditEligible?.maxPoints != null) {
+      setCreditAmountInput(String(creditEligible.maxPoints));
+    } else {
+      setCreditAmountInput("");
+    }
+    setCreditNoteInput("");
+  }, [selectedOrderId, creditEligible?.maxPoints]);
+
   const adminUnreadCount = isChatOpen
     ? 0
     : selected?.returnInfo?.chat?.filter(
@@ -100,10 +117,14 @@ export default function ReturnsRefundsTab() {
       ).length || 0;
   const proofs = Array.isArray(selected?.returnInfo?.proofs) ? selected.returnInfo.proofs : [];
   const canApprove = String(selected?.returnInfo?.status || "").toLowerCase() === "requested";
-  const canRefund = ["refund_pending", "received", "qc_passed"].includes(
-    String(selected?.returnInfo?.status || "").toLowerCase()
-  );
   const retSt = String(selected?.returnInfo?.status || "").toLowerCase();
+  const eligibleForSettle = ["refund_pending", "received", "qc_passed"].includes(retSt);
+  const canRefund = settlementOptions
+    ? Boolean(settlementOptions.canRefund)
+    : eligibleForSettle && !settlementType;
+  const canGrantCreditPoints = settlementOptions
+    ? Boolean(settlementOptions.canGrantCreditPoints)
+    : eligibleForSettle && !settlementType;
   const hasReverseCreated = Boolean(
     selected?.returnInfo?.reverseShipmentId ||
       selected?.returnInfo?.reverseShiprocketOrderId ||
@@ -173,6 +194,7 @@ export default function ReturnsRefundsTab() {
             <option value="approval_failed">Approval failed</option>
             <option value="refund_pending">Refund pending</option>
             <option value="refunded">Refunded</option>
+            <option value="credit_points_granted">Credit points granted</option>
             <option value="rejected">Rejected</option>
           </select>
           <button
@@ -210,6 +232,13 @@ export default function ReturnsRefundsTab() {
                     ? ` · ${r.returnInfo.reverseProviderStatus}`
                     : ""}
                 </p>
+                {r.returnInfo?.settlementType && (
+                  <p className="text-[10px] mt-1 font-bold text-emerald-700">
+                    Settled: {r.returnInfo.settlementType === "credit_points"
+                      ? `Credit Points (${r.returnInfo.creditPointsAmount ?? 0} pts)`
+                      : `Refund (₹${r.returnInfo.refundAmount ?? 0})`}
+                  </p>
+                )}
                 {(r.returnInfo?.reverseShipmentId ||
                   r.returnInfo?.reverseShiprocketOrderId ||
                   r.returnInfo?.reverseAwbCode ||
@@ -431,25 +460,112 @@ export default function ReturnsRefundsTab() {
                 </div>
               )}
 
-              {canRefund && (
-                <div className="border-t border-slate-100 pt-3 space-y-2">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Return is at warehouse. Refund is not automatic — click only after QC if you want to refund the online amount paid.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={refundState.isLoading}
-                    onClick={async () => {
-                      const ok = window.confirm(
-                        "Initiate refund of the online amount paid for this return? This cannot be undone from here."
-                      );
-                      if (!ok) return;
-                      await initiateRefund({ orderId: selected.orderId });
-                    }}
-                    className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold disabled:opacity-50"
-                  >
-                    {refundState.isLoading ? "Initiating..." : "Initiate Refund"}
-                  </button>
+              {(canRefund || canGrantCreditPoints || settlementType) && (
+                <div className="border-t border-slate-100 pt-3 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">
+                      Return Settlement (Refund OR Credit Points)
+                    </p>
+                    {settlementType && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Settled via {settlementType === "credit_points" ? "Credit Points" : "Refund"}
+                      </span>
+                    )}
+                  </div>
+
+                  {!settlementType && (
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Return is at warehouse. Choose one settlement option after QC (cannot be combined).
+                    </p>
+                  )}
+
+                  {creditState.error && (
+                    <p className="text-xs text-red-600 font-semibold">
+                      {creditState.error?.data?.message || creditState.error?.message || "Failed to grant credit points"}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {/* Option 1: Grant Credit Points */}
+                    <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2">
+                      <p className="text-xs font-bold text-emerald-900">Grant Credit Points (Store Credit)</p>
+                      {creditEligible && (
+                        <p className="text-[11px] text-emerald-800">
+                          Max eligible: <strong>{creditEligible.maxPoints} pts</strong> (₹{creditEligible.maxInr})
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          max={creditEligible?.maxPoints || undefined}
+                          disabled={!canGrantCreditPoints || creditState.isLoading}
+                          value={creditAmountInput}
+                          onChange={(e) => setCreditAmountInput(e.target.value)}
+                          placeholder="Amount (₹ / pts)"
+                          className="w-32 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white text-xs font-semibold disabled:opacity-50"
+                        />
+                        <input
+                          type="text"
+                          disabled={!canGrantCreditPoints || creditState.isLoading}
+                          value={creditNoteInput}
+                          onChange={(e) => setCreditNoteInput(e.target.value)}
+                          placeholder="Optional note"
+                          className="flex-1 min-w-[120px] px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white text-xs disabled:opacity-50"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canGrantCreditPoints || creditState.isLoading}
+                        onClick={async () => {
+                          const maxPts = Number(creditEligible?.maxPoints ?? 0);
+                          const amt = creditAmountInput ? Number(creditAmountInput) : maxPts;
+                          if (maxPts > 0 && amt > maxPts) {
+                            alert(`Amount cannot exceed max eligible (${maxPts} pts).`);
+                            return;
+                          }
+                          const ok = window.confirm(
+                            `Grant ${amt || maxPts} Credit Points to this customer? Refund will be disabled afterwards.`
+                          );
+                          if (!ok) return;
+                          await grantCreditPoints({
+                            orderId: selected.orderId,
+                            amountInr: creditAmountInput ? Number(creditAmountInput) : undefined,
+                            note: creditNoteInput.trim() || undefined,
+                          });
+                        }}
+                        className="px-4 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                      >
+                        {creditState.isLoading ? "Granting..." : "Grant Credit Points"}
+                      </button>
+                    </div>
+
+                    {/* Option 2: Refund */}
+                    <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2 flex flex-col justify-between">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">Online Refund</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Refund the online amount paid back to the original payment method.
+                        </p>
+                      </div>
+                      <div>
+                        <button
+                          type="button"
+                          disabled={!canRefund || refundState.isLoading}
+                          onClick={async () => {
+                            const ok = window.confirm(
+                              "Initiate refund of the online amount paid for this return? This cannot be undone from here."
+                            );
+                            if (!ok) return;
+                            await initiateRefund({ orderId: selected.orderId });
+                          }}
+                          className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                        >
+                          {refundState.isLoading ? "Initiating..." : "Refund"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

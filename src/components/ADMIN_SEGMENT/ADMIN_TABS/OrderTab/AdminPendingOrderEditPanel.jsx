@@ -32,6 +32,37 @@ function formatPackageDims(dims) {
   return `${l} × ${w} × ${h} cm`;
 }
 
+/** Human-readable discount source (coupon / referral / points / badge). */
+function formatOrderDiscountLabel(order) {
+  const referralCode =
+    (typeof order?.appliedReferral === "object" && order?.appliedReferral?.code) ||
+    (typeof order?.appliedReferral === "string" ? order.appliedReferral : "") ||
+    "";
+  const couponCode =
+    (typeof order?.appliedCoupon === "object" && order?.appliedCoupon?.code) ||
+    (typeof order?.appliedCoupon === "string" ? order.appliedCoupon : "") ||
+    "";
+  if (referralCode) return `Referral (${referralCode})`;
+  if (couponCode) {
+    if (/^RF-\d+$/i.test(String(couponCode).trim())) return `Referral (${couponCode})`;
+    return `Coupon (${couponCode})`;
+  }
+  const badgeTitle =
+    order?.appliedBadgeOffer?.title || order?.appliedBadgeOffer?.badgeName;
+  if (badgeTitle && Number(order?.appliedBadgeOffer?.discountInr) > 0) {
+    return `Badge (${badgeTitle})`;
+  }
+  if (Number(order?.loyaltyPoints?.discountInr) > 0) {
+    const pts = Number(order?.loyaltyPoints?.redeemed || 0);
+    return pts > 0 ? `Loyalty (${pts} pts)` : "Loyalty points";
+  }
+  if (Number(order?.creditPoints?.discountInr) > 0) {
+    const pts = Number(order?.creditPoints?.redeemed || 0);
+    return pts > 0 ? `Store credit (${pts} pts)` : "Store credit";
+  }
+  return "Discount";
+}
+
 function dimWeightKgFromDims(dims) {
   if (!dims || typeof dims !== "object") return null;
   const l = Number(dims.lengthCm);
@@ -255,7 +286,7 @@ export default function AdminPendingOrderEditPanel({ order, orderId, disabled, o
     preview?.shipping?.customerDelivery ?? order?.deliveryCharges;
   const displayTotal = preview?.after?.totalAmount ?? order?.totalAmount;
   const displayDiscount = order?.discount;
-  const couponCode = order?.appliedCoupon?.code;
+  const discountLabel = formatOrderDiscountLabel(order);
 
   return (
     <div className="rounded-md border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -407,9 +438,11 @@ export default function AdminPendingOrderEditPanel({ order, orderId, disabled, o
           </span>
         </div>
         {Number(displayDiscount) > 0 && (
-          <div className="flex justify-between text-emerald-700">
-            <span>Discount{couponCode ? ` (${couponCode})` : ""}</span>
-            <span>−{formatInr(displayDiscount)}</span>
+          <div className="flex justify-between text-emerald-700 gap-3">
+            <span className="min-w-0 truncate" title={discountLabel}>
+              {discountLabel}
+            </span>
+            <span className="shrink-0">−{formatInr(displayDiscount)}</span>
           </div>
         )}
         <div className="flex justify-between text-base font-black text-slate-900 pt-2 border-t border-slate-200">

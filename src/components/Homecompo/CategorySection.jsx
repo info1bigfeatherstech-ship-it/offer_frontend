@@ -150,7 +150,43 @@ const VirtualizedProductGrid = ({ products, loadingMore }) => {
   );
 };
 
-const CategorySection = ({ slug, title }) => {
+const CATEGORY_KICKER_RULES = [
+  { keywords: ["fashion", "cloth", "wear", "apparel", "style"], label: "TRENDING STYLES" },
+  { keywords: ["electronic", "gadget", "tech", "mobile", "phone", "smart"], label: "SMART & INNOVATIVE" },
+  { keywords: ["home", "kitchen", "living", "decor", "furniture"], label: "EVERYDAY ESSENTIALS" },
+  { keywords: ["beauty", "skin", "care", "health", "groom", "cosmetic"], label: "GLOW & WELLNESS" },
+  { keywords: ["toy", "kid", "baby", "game", "play"], label: "FUN & PLAYTIME" },
+  { keywords: ["sport", "fitness", "gym", "outdoor"], label: "ACTIVE LIFESTYLE" },
+  { keywords: ["bag", "luggage", "travel", "accessor", "watch", "jewel"], label: "SIGNATURE ACCENTS" },
+  { keywords: ["office", "stationery", "book", "study"], label: "WORK & STUDY PICKS" },
+  { keywords: ["grocery", "food", "snack", "drink"], label: "FRESH & TASTY" },
+  { keywords: ["pet", "animal"], label: "PET LOVERS CHOICE" },
+];
+
+const FALLBACK_CATEGORY_KICKERS = [
+  "HANDPICKED FOR YOU",
+  "TOP RATED PICKS",
+  "BEST VALUE FINDS",
+  "SEASONAL MUST-HAVES",
+  "MOST LOVED ITEMS",
+  "EDITOR'S CHOICE",
+  "POPULAR RIGHT NOW",
+  "FRESH SELECTIONS",
+  "QUALITY GUARANTEED",
+  "CURATED HIGHLIGHTS",
+];
+
+const getCategoryKicker = (slug = "", title = "", index = 0) => {
+  const haystack = `${slug} ${title}`.toLowerCase();
+  const matched = CATEGORY_KICKER_RULES.find((rule) =>
+    rule.keywords.some((kw) => haystack.includes(kw)),
+  );
+  if (matched) return matched.label;
+  const safeIndex = Math.abs(Number(index) || 0);
+  return FALLBACK_CATEGORY_KICKERS[safeIndex % FALLBACK_CATEGORY_KICKERS.length];
+};
+
+const CategorySection = ({ slug, title, index = 0 }) => {
   const dispatch  = useDispatch();
   const navigate  = useNavigate();
   const [pathIndex,  setPathIndex]  = useState(0);
@@ -309,10 +345,18 @@ const CategorySection = ({ slug, title }) => {
 
         {/* Section header */}
         <div className="flex flex-col sm:flex-row items-center justify-between mb-8 md:mb-12">
-          <h3 className="text-2xl sm:text-2xl md:text-4xl font-lato flex items-center gap-2 md:gap-4 text-gray-900 mb-4 sm:mb-0">
-            <span className="w-2 h-8 md:w-3 md:h-12 bg-[#f7a221] rounded-full" />
-            {title}
-          </h3>
+          <div className="space-y-1.5 flex flex-col items-center sm:items-start mb-4 sm:mb-0">
+            <h3 className="text-2xl sm:text-2xl md:text-4xl font-lato flex items-center gap-2 md:gap-4 text-gray-900">
+              <span className="w-2 h-8 md:w-3 md:h-12 bg-[#f7a221] rounded-full" />
+              {title}
+            </h3>
+            <div className="flex items-center gap-2">
+              <span className="w-5 h-[1.5px] bg-[#f7a221]" />
+              <span className="text-[12px] sm:text-[11px] font-bold uppercase tracking-[0.15em] text-red-500">
+                {getCategoryKicker(slug, title, index)}
+              </span>
+            </div>
+          </div>
           <button
             onClick={() => navigate(`/category/${slug}`)}
             className="text-[#f7a221] hidden font-bold flex items-center gap-2 group text-sm uppercase tracking-wider transition-all whitespace-nowrap"

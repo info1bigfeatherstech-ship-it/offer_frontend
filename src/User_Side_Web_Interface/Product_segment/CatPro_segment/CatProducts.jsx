@@ -215,8 +215,8 @@ const CatProducts = () => {
   });
 
   useEffect(() => {
-  window.scrollTo({ top: 0, behavior: 'instant' });
-}, [filters.onSale, filters.todayDeal]);
+    // Keep scroll position stable when toggling sidebar filters (no jump to top or footer).
+  }, []);
   const [isSortOpen, setIsSortOpen] = useState(false);
   const toggleFilter = useCallback((key, value) => {
     setFilters((prev) => {
@@ -345,12 +345,14 @@ const CatProducts = () => {
         if (!stockMatch) return false;
       }
 
-      // ✅ DISCOUNT (multi-select) — "10" = 10% or more, "25" = 25%+, "50" = 50%+
+      // ✅ DISCOUNT (multi-select non-overlapping buckets)
       if (filters.discount.length > 0) {
         const discountMatch = filters.discount.some((d) => {
-          const minPct = Number(d);
-          if (!Number.isFinite(minPct)) return false;
-          return discount >= minPct;
+          if (d === "u10") return discount < 10;
+          if (d === "10-25") return discount >= 10 && discount < 25;
+          if (d === "25-50") return discount >= 25 && discount < 50;
+          if (d === "o50") return discount >= 50;
+          return false;
         });
 
         if (!discountMatch) return false;
@@ -554,9 +556,10 @@ const CatProducts = () => {
         </h4>
         <div className="space-y-1.5">
           {[
-            { label: "under 10% or more", val: "10" },
-            { label: "25% or more", val: "25" },
-            { label: "50% or more", val: "50" },
+            { label: "Below 10%", val: "u10" },
+            { label: "10% - 25%", val: "10-25" },
+            { label: "25% - 50%", val: "25-50" },
+            { label: "Above 50%", val: "o50" },
           ].map(({ label, val }) => (
             <label
               key={val}
@@ -577,7 +580,7 @@ const CatProducts = () => {
                 )}
               </div>
               <span
-                className={`text-sm transition-colors ${filters.discount.includes(val) ? "text-zinc-900 font-medium" : "text-zinc-800 group-hover:text-zinc-800"}`}
+                className={`text-sm whitespace-nowrap transition-colors ${filters.discount.includes(val) ? "text-zinc-900 font-medium" : "text-zinc-800 group-hover:text-zinc-800"}`}
                 onClick={() => toggleFilter("discount", val)}
               >
                 {label}
@@ -821,7 +824,7 @@ const CatProducts = () => {
             </div>
 
             {/* --- Content --- */}
-            <div className="relative min-h-[60vh]">
+            <div className="relative min-h-[max(90vh,850px)]">
 
               {/* ERROR */}
               {hasError && (

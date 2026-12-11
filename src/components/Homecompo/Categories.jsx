@@ -11,10 +11,8 @@ import {
 // Per-slug overrides (e.g. fashion-world): c_fit keeps the full artwork in-frame
 // so wide lettering is not clipped at the rounded square edges.
 const DEFAULT_CLOUDINARY_TRANSFORM =
-  "c_fill,g_center,w_500,h_500,q_auto,f_auto";
-const CLOUDINARY_TRANSFORM_BY_SLUG = {
-  "fashion-world": "c_fit,g_center,w_500,h_500,q_auto,f_auto",
-};
+  "c_fit,g_center,w_500,h_500,q_auto,f_auto";
+const CLOUDINARY_TRANSFORM_BY_SLUG = {};
 
 /**
  * Inject a display transform into a Cloudinary delivery URL.
@@ -53,14 +51,8 @@ const getCategoryCardImageUrl = (cat) => {
   return url || null;
 };
 
-// Optional per-slug background behavior (default: bg-cover + strong scale).
-const CATEGORY_BG_OVERRIDES = {
-  "fashion-world": {
-    // c_fit + contain; bg position + slight -translateY nudges art upward in the tile
-    layerClass:
-      "absolute inset-0 bg-[center_42%] bg-contain bg-no-repeat bg-white scale-[2.4] group-hover:scale-[2.4] -translate-y-[-3.4%] transition-transform duration-500 ease-in-out",
-  },
-};
+// Optional per-slug background behavior.
+const CATEGORY_BG_OVERRIDES = {};
 
 const Categories = () => {
   const navigate = useNavigate();
@@ -130,11 +122,17 @@ const Categories = () => {
       <section className="container mx-auto px-4">
 
         {/* Header — id for /#top-categories deep link (About page CTA, etc.) */}
-        <div id="top-categories" className="flex flex-row items-center justify-center mb-8 md:mb-12">
+        <div id="top-categories" className="flex flex-col items-center justify-center mb-8 md:mb-12 space-y-1.5">
           <h3 className="text-xl sm:text-2xl md:text-4xl font-lato flex items-center gap-2 md:gap-4 text-gray-900">
             <span className="w-2 h-8 md:w-3 md:h-12 bg-[#f7a221] rounded-full shadow-[0_0_15px_rgba(247,162,33,0.3)]" />
             Top Categories
           </h3>
+          <div className="flex items-center gap-2">
+            <span className="w-5 h-[1.5px] bg-[#f7a221]" />
+            <span className="text-[12px] sm:text-[11px] font-bold uppercase tracking-[0.15em] text-red-500">
+              EXPLORE COLLECTIONS
+            </span>
+          </div>
         </div>
 
         {/* Grid */}
@@ -144,7 +142,7 @@ const Categories = () => {
             const imageUrl = rawUrl ? cloudinaryCrop(rawUrl, cat.slug) : null;
             const bgLayerClass =
               (cat.slug && CATEGORY_BG_OVERRIDES[cat.slug]?.layerClass) ||
-              "absolute inset-0 bg-center bg-cover scale-[1.9] group-hover:scale-[1.9] transition-transform duration-500 ease-in-out";
+              "absolute inset-0 bg-center bg-contain bg-no-repeat bg-white group-hover:scale-105 transition-transform duration-500 ease-in-out";
 
             return (
               <div
@@ -155,7 +153,7 @@ const Categories = () => {
                 onKeyDown={(e) => e.key === "Enter" && handleCategoryClick(cat)}
                 className="flex flex-col items-center group cursor-pointer transition-all duration-300 w-full max-w-[180px] mx-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f7a221] rounded-2xl"
               >
-                <div className="w-full aspect-square rounded-2xl sm:rounded-[2rem] md:rounded-[3rem] overflow-hidden relative ring-1 ring-black/5 group-hover:shadow-lg group-hover:-translate-y-1 transition-all duration-300 bg-gray-100">
+                <div className="w-full aspect-square rounded-2xl sm:rounded-[2rem] md:rounded-[3rem] overflow-hidden relative ring-1 ring-black/5 group-hover:shadow-xl group-hover:-translate-y-1.5 group-hover:ring-2 group-hover:ring-[#f7a221]/30 transition-all duration-300 bg-gray-100">
                   {/*
                     Image source: admin category.cardImage.url (Top Categories tile).
                     Banner stays on category.image for the category page hero.
