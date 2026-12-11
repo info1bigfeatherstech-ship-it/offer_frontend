@@ -215,8 +215,8 @@ const CatProducts = () => {
   });
 
   useEffect(() => {
-  window.scrollTo({ top: 0, behavior: 'instant' });
-}, [filters.onSale, filters.todayDeal]);
+    // Keep scroll position stable when toggling sidebar filters (no jump to top or footer).
+  }, []);
   const [isSortOpen, setIsSortOpen] = useState(false);
   const toggleFilter = useCallback((key, value) => {
     setFilters((prev) => {
@@ -824,7 +824,7 @@ const CatProducts = () => {
             </div>
 
             {/* --- Content --- */}
-            <div className="relative min-h-[60vh]">
+            <div className="relative min-h-[90vh]">
 
               {/* ERROR */}
               {hasError && (
