@@ -17,7 +17,8 @@ import {
   ensureDropshipperSession,
   getAuthToken,
   hasDropshipperPanelSession,
-  isAuthBypassed
+  isAuthBypassed,
+  shouldForceDropshipperLogin
 } from "./lib/api";
 
 /**
@@ -27,7 +28,9 @@ import {
  */
 const ProtectedRoute = ({ children }) => {
   const location = useLocation();
+  const forceLogin = shouldForceDropshipperLogin();
   const [status, setStatus] = useState(() => {
+    if (forceLogin) return "denied";
     if (isAuthBypassed()) return "ok";
     if (getAuthToken()) return "ok";
     if (hasDropshipperPanelSession()) return "checking";
@@ -36,6 +39,10 @@ const ProtectedRoute = ({ children }) => {
 
   useEffect(() => {
     let cancelled = false;
+    if (forceLogin) {
+      setStatus("denied");
+      return undefined;
+    }
     if (isAuthBypassed()) {
       setStatus("ok");
       return undefined;
@@ -51,8 +58,17 @@ const ProtectedRoute = ({ children }) => {
     return () => {
       cancelled = true;
     };
-  }, [location.pathname]);
+  }, [forceLogin, location.pathname]);
 
+  if (forceLogin || status === "denied") {
+    return (
+      <Navigate
+        to="/dropshipper/login"
+        state={forceLogin ? { fromActivation: true } : { from: location }}
+        replace
+      />
+    );
+  }
   if (status === "checking") {
     return (
       <div className="min-h-[40vh] flex items-center justify-center text-slate-500 text-sm">
@@ -60,22 +76,21 @@ const ProtectedRoute = ({ children }) => {
       </div>
     );
   }
-  if (status === "denied") {
-    return <Navigate to="/dropshipper/login" state={{ from: location }} replace />;
-  }
   return <>{children}</>;
 };
 
 const PublicRoute = ({ children }) => {
+  const location = useLocation();
+  const forceLogin = Boolean(location?.state?.fromActivation) || shouldForceDropshipperLogin();
   const [status, setStatus] = useState(() => {
-    if (isAuthBypassed()) return "guest";
+    if (isAuthBypassed() || forceLogin) return "guest";
     if (hasDropshipperPanelSession()) return "checking";
     return "guest";
   });
 
   useEffect(() => {
     let cancelled = false;
-    if (isAuthBypassed()) {
+    if (isAuthBypassed() || forceLogin) {
       setStatus("guest");
       return undefined;
     }
@@ -90,7 +105,7 @@ const PublicRoute = ({ children }) => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [forceLogin]);
 
   if (isAuthBypassed()) {
     return <>{children}</>;

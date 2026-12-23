@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useRef } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { MobileBottomBar } from "./MobileBottomBar";
@@ -10,6 +10,8 @@ import { OrderDetailDrawer } from "../orders/OrderDetailDrawer";
 import { useStore } from "../../store/useStore";
 const Layout = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const mainRef = useRef(null);
   const selectedProductForModal = useStore(
     (state) => state.selectedProductForModal,
   );
@@ -29,6 +31,12 @@ const Layout = () => {
   useEffect(() => {
     useStore.getState().fetchOrders?.();
   }, []);
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
   const handleCreateOrderFromProduct = useCallback(
     (product) => {
       setSelectedProductForCreate(product);
@@ -54,7 +62,7 @@ const Layout = () => {
         <TopBar />
 
         {/* Scrollable Content Container */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden pb-16 md:pb-6 overscroll-contain">
+        <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden pb-16 md:pb-6 overscroll-contain">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 min-w-0">
             <SubscriptionWarningBanner />
             <Outlet />

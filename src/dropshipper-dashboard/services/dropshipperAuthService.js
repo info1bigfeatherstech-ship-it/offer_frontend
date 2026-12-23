@@ -208,10 +208,47 @@ const dropshipperAuthService = {
    * Revokes refresh cookie session, blacklists access JWT when present, clears local session
    */
   async logout() {
+    let refreshToken = "";
+    try {
+      refreshToken = typeof window !== "undefined" ? localStorage.getItem("dropshipper_refresh_token") || "" : "";
+    } catch {
+      refreshToken = "";
+    }
     try {
       // Prefer apiFetch so a live Bearer is sent for access blacklist; cookie clears either way.
-      const res = await apiFetch("/api/dropshipper/auth/logout", { method: "POST", body: "{}" });
+      const res = await apiFetch("/api/dropshipper/auth/logout", {
+        method: "POST",
+        body: JSON.stringify(refreshToken ? { refreshToken } : {})
+      });
       return await parseJson(res);
+    } finally {
+      clearDropshipperSession();
+    }
+  },
+  /**
+   * End any existing partner session before a newly activated account logs in.
+   * Local tokens are always cleared, and the httpOnly refresh cookie is revoked
+   * even if the authenticated logout call fails.
+   */
+  async releaseSessionForNewLogin() {
+    let refreshToken = "";
+    try {
+      refreshToken = typeof window !== "undefined" ? localStorage.getItem("dropshipper_refresh_token") || "" : "";
+    } catch {
+      refreshToken = "";
+    }
+    try {
+      await this.logout();
+    } catch {
+      try {
+        await publicFetch("/api/dropshipper/auth/logout", {
+          method: "POST",
+          body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+          credentials: "include"
+        });
+      } catch {
+        /* cookie clear is best-effort when the API is unreachable */
+      }
     } finally {
       clearDropshipperSession();
     }

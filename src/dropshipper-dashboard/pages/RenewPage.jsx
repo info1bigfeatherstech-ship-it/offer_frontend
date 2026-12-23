@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { dropshipperAuthService } from "../services/dropshipperAuthService";
 import { getDropshipperUser, setDropshipperSession } from "../lib/api";
-import { loadRazorpayScript } from "../utils/razorpay";
+import { isPaymentCancelled, openVerifiedRazorpayCheckout } from "../utils/razorpay";
 
 function formatDate(value) {
   if (value == null || value === "") return "—";
@@ -52,30 +52,21 @@ export function RenewPage() {
     };
   }, []);
 
-  const openRazorpayRenewal = (payData) =>
-    new Promise(async (resolve, reject) => {
-      const ok = await loadRazorpayScript();
-      if (!ok || !window.Razorpay) {
-        reject(new Error("Could not load Razorpay Checkout script"));
-        return;
-      }
-      const rz = payData?.razorpay || {};
-      if (!rz.keyId || !rz.orderId) {
-        reject(new Error("Payment order configuration missing from server"));
-        return;
-      }
-      const durationLabel =
-        payData?.quote?.subscriptionDurationLabel ||
-        (payData?.quote?.subscriptionDurationMonths
-          ? `${payData.quote.subscriptionDurationMonths} months`
-          : `${payData?.quote?.subscriptionYears || 1} year`);
+  const openRazorpayRenewal = (payData) => {
+    const rz = payData?.razorpay || {};
+    const renewDurationLabel =
+      payData?.quote?.subscriptionDurationLabel ||
+      (payData?.quote?.subscriptionDurationMonths
+        ? `${payData.quote.subscriptionDurationMonths} months`
+        : `${payData?.quote?.subscriptionYears || 1} year`);
 
-      const rzp = new window.Razorpay({
+    return openVerifiedRazorpayCheckout({
+      checkout: {
         key: rz.keyId,
         amount: rz.amount,
         currency: rz.currency || "INR",
         name: "Offer Wale Baba Dropship",
-        description: `Subscription renewal — ${durationLabel}`,
+        description: `Subscription renewal — ${renewDurationLabel}`,
         order_id: rz.orderId,
         prefill: {
           name: user?.fullName || "",
@@ -83,27 +74,15 @@ export function RenewPage() {
           contact: user?.phone || "",
         },
         theme: { color: "#0f172a" },
-        handler: async (response) => {
-          try {
-            const verified = await dropshipperAuthService.renewVerifyPayment({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            });
-            resolve(verified);
-          } catch (err) {
-            reject(err);
-          }
-        },
-        modal: {
-          ondismiss: () => reject(new Error("Payment cancelled")),
-        },
-      });
-      rzp.on("payment.failed", (resp) => {
-        reject(new Error(resp?.error?.description || "Payment failed"));
-      });
-      rzp.open();
+      },
+      verify: (response) =>
+        dropshipperAuthService.renewVerifyPayment({
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+        }),
     });
+  };
 
   const handlePay = async () => {
     setError("");
@@ -119,7 +98,7 @@ export function RenewPage() {
       setTimeout(() => navigate("/dropshipper/products", { replace: true }), 900);
     } catch (err) {
       const msg = err?.message || "Renewal payment failed";
-      if (msg !== "Payment cancelled") setError(msg);
+      if (!isPaymentCancelled(err)) setError(msg);
     } finally {
       setPaying(false);
     }

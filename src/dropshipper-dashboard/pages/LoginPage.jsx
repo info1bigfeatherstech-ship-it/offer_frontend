@@ -1,20 +1,53 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { AuthPageShell } from "../components/layout/AuthPageShell";
-import { setDropshipperSession } from "../lib/api";
+import {
+  clearDropshipperSession,
+  clearForceDropshipperLogin,
+  getActivationLoginHint,
+  setDropshipperSession,
+  shouldForceDropshipperLogin
+} from "../lib/api";
 import { dropshipperAuthService } from "../services/dropshipperAuthService";
 const LoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const fromActivation = Boolean(location?.state?.fromActivation) || shouldForceDropshipperLogin();
   const from = location?.state?.from?.pathname || "/dropshipper/products";
+  const loginStartedRef = useRef(false);
+  const sessionReleaseRef = useRef(null);
   const [identifier, setIdentifier] = useState(
-    location.state?.email || location.state?.phone || ""
+    location.state?.email || location.state?.phone || getActivationLoginHint()
   );
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const releasePreviousSession = async () => {
+    if (sessionReleaseRef.current) {
+      await sessionReleaseRef.current;
+      return;
+    }
+    sessionReleaseRef.current = (async () => {
+      try {
+        await dropshipperAuthService.releaseSessionForNewLogin();
+      } catch {
+        clearDropshipperSession();
+      }
+    })();
+    try {
+      await sessionReleaseRef.current;
+    } finally {
+      sessionReleaseRef.current = null;
+    }
+  };
+  useEffect(() => {
+    if (!fromActivation) return undefined;
+    if (loginStartedRef.current) return undefined;
+    void releasePreviousSession();
+    return undefined;
+  }, [fromActivation]);
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -27,10 +60,13 @@ const LoginPage = () => {
     if (id.includes("@")) body.email = id;
     else body.phone = id.replace(/\D/g, "").slice(-10);
     setLoading(true);
+    loginStartedRef.current = true;
     try {
+      await releasePreviousSession();
       const data = await dropshipperAuthService.login(body);
       const accessToken = data.accessToken || data.data?.accessToken || data.token || null;
       if (!accessToken) {
+        loginStartedRef.current = false;
         setError("Login succeeded but no access token returned.");
         return;
       }
@@ -39,8 +75,10 @@ const LoginPage = () => {
         accessToken,
         dropshipper: data.dropshipper || data.data?.dropshipper || data.user
       });
+      clearForceDropshipperLogin();
       navigate(from, { replace: true });
     } catch (err) {
+      loginStartedRef.current = false;
       setError(
         err?.message || "Login failed. Activate your account after admin approval first."
       );

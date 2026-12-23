@@ -150,6 +150,49 @@ const isAuthBypassed = () => {
   return String(import.meta.env.VITE_DROPSHIPPER_AUTH_BYPASS || "").toLowerCase() === "true";
 };
 
+const FORCE_LOGIN_KEY = "dropshipper_force_login_after_activation";
+const ACTIVATION_LOGIN_HINT_KEY = "dropshipper_activation_login_hint";
+
+const markForceDropshipperLogin = (identifier) => {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(FORCE_LOGIN_KEY, "1");
+    const hint = String(identifier || "").trim();
+    if (hint) sessionStorage.setItem(ACTIVATION_LOGIN_HINT_KEY, hint);
+    else sessionStorage.removeItem(ACTIVATION_LOGIN_HINT_KEY);
+  } catch {
+    /* ignore quota / private mode */
+  }
+};
+
+const getActivationLoginHint = () => {
+  if (typeof window === "undefined") return "";
+  try {
+    return String(sessionStorage.getItem(ACTIVATION_LOGIN_HINT_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+};
+
+const shouldForceDropshipperLogin = () => {
+  if (typeof window === "undefined") return false;
+  try {
+    return sessionStorage.getItem(FORCE_LOGIN_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const clearForceDropshipperLogin = () => {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(FORCE_LOGIN_KEY);
+    sessionStorage.removeItem(ACTIVATION_LOGIN_HINT_KEY);
+  } catch {
+    /* ignore */
+  }
+};
+
 /**
  * Exchange httpOnly refresh cookie (or one-shot legacy localStorage refresh) for a new access JWT.
  * Single-flight so parallel 401s share one refresh.
@@ -260,13 +303,17 @@ async function apiFetch(url, options = {}) {
 export {
   apiFetch,
   clearDropshipperSession,
+  clearForceDropshipperLogin,
   ensureDropshipperSession,
+  getActivationLoginHint,
   getAuthToken,
   getDropshipperUser,
   hasDropshipperPanelSession,
   isAuthBypassed,
   isDropshipperPortalAccessToken,
+  markForceDropshipperLogin,
   refreshAccessToken,
   setAuthToken,
-  setDropshipperSession
+  setDropshipperSession,
+  shouldForceDropshipperLogin
 };

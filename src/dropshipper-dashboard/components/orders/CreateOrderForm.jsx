@@ -59,7 +59,14 @@ const CITY_STATE_FALLBACK = {
   chandigarh: "Chandigarh"
 };
 import { openRazorpayCheckout } from "../../utils/razorpay";
-const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const EMAIL_REGEX =
+  /^[a-zA-Z0-9](?:[a-zA-Z0-9._%+-]{0,62}[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z]{2,})+$/;
+function isValidCustomerEmail(raw) {
+  const email = String(raw || "").trim();
+  if (!email || email.length > 120) return false;
+  if (email.includes("..")) return false;
+  return EMAIL_REGEX.test(email);
+}
 const CreateOrderForm = () => {
   const navigate = useNavigate();
   const {
@@ -404,7 +411,7 @@ const CreateOrderForm = () => {
     const trimmedEmail = customerEmail.trim();
     if (!trimmedEmail) {
       errs.customerEmail = "Customer email address is required.";
-    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+    } else if (!isValidCustomerEmail(trimmedEmail)) {
       errs.customerEmail = "Please enter a valid email address (e.g. name@example.com).";
     }
     const trimmedPhone = customerPhone.trim();
@@ -632,13 +639,6 @@ const CreateOrderForm = () => {
       });
     }
   };
-  const handleSaveDraft = () => {
-    addToast({
-      type: "info",
-      title: "Draft Saved Locally",
-      message: "Your current order parameters have been saved to local workspace."
-    });
-  };
   const handleResetForm = () => {
     setSubmittedOrder(null);
     setSelectedProductForCreate(null);
@@ -749,7 +749,7 @@ const CreateOrderForm = () => {
         </div>
       </Card>;
   }
-  return <form onSubmit={(e) => handleSubmit(e, false)} className="space-y-6">
+  return <form noValidate onSubmit={(e) => handleSubmit(e, false)} className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {
     /* Left 2 Columns: Form Sections */
@@ -1098,8 +1098,18 @@ const CreateOrderForm = () => {
     onChange={(e) => {
       const val = e.target.value;
       setCustomerEmail(val);
-      if (errors.customerEmail && EMAIL_REGEX.test(val.trim())) {
+      const trimmed = val.trim();
+      if (!trimmed) {
+        if (errors.customerEmail) {
+          setErrors((prev) => ({ ...prev, customerEmail: void 0 }));
+        }
+      } else if (isValidCustomerEmail(trimmed)) {
         setErrors((prev) => ({ ...prev, customerEmail: void 0 }));
+      } else if (trimmed.includes("@") || errors.customerEmail) {
+        setErrors((prev) => ({
+          ...prev,
+          customerEmail: "Please enter a valid email address (e.g. name@example.com)."
+        }));
       }
       runCustomerSearch(val);
     }}
@@ -1108,13 +1118,21 @@ const CreateOrderForm = () => {
     }}
     onBlur={() => {
       const val = customerEmail.trim();
-      if (val && !EMAIL_REGEX.test(val)) {
+      if (!val) {
         setErrors((prev) => ({
           ...prev,
-          customerEmail: "Please enter a valid email address (e.g. name@domain.com)."
+          customerEmail: "Customer email address is required."
+        }));
+        return;
+      }
+      if (!isValidCustomerEmail(val)) {
+        setErrors((prev) => ({
+          ...prev,
+          customerEmail: "Please enter a valid email address (e.g. name@example.com)."
         }));
       }
     }}
+    maxLength={120}
     className={errors.customerEmail ? "border-rose-500" : ""}
   />
                 </FormControl>
@@ -1559,17 +1577,6 @@ const CreateOrderForm = () => {
                     <CheckCircle2 className="w-4 h-4 mr-1.5" />
                     <span>Submit Dropship Order ({totalQuantity} Units)</span>
                   </>}
-              </Button>
-
-              <Button
-    type="button"
-    variant="outline"
-    onClick={handleSaveDraft}
-    disabled={isSubmitting}
-    className="w-full py-2.5 h-auto rounded-xl text-xs font-semibold"
-  >
-                <FileEdit className="w-3.5 h-3.5 mr-1.5 text-slate-400" />
-                <span>Save as Draft</span>
               </Button>
             </div>
           </Card>
