@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import { Loader2, X } from "lucide-react";
+import { IoLogoWhatsapp } from "react-icons/io";
 import {
   approveDropshipperRequest,
   getDropshipperRequest,
@@ -19,6 +20,29 @@ import {
 } from "./dropshipperFormat";
 
 const LIMIT = 20;
+
+function getDropshipperLoginUrl() {
+  const envUrl = String(import.meta.env.VITE_PUBLIC_SITE_URL || "").trim().replace(/\/$/, "");
+  if (envUrl) return `${envUrl}/dropshipper/login`;
+  if (typeof window !== "undefined" && !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)) {
+    return `${window.location.origin}/dropshipper/login`;
+  }
+  return "https://offerwalebaba.com/dropshipper/activate";
+}
+
+function buildApprovalWhatsAppUrl(row) {
+  const isApproved =
+    row?.adminStatus === "approved" ||
+    ["pending_otp", "active"].includes(row?.status);
+  if (!isApproved) return null;
+  const rawPhone = String(row?.whatsappNumber || row?.phone || "").replace(/\D/g, "");
+  if (!rawPhone) return null;
+  const normalizedPhone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+  const name = row?.fullName ? ` ${String(row.fullName).trim()}` : "";
+  const loginUrl = getDropshipperLoginUrl();
+  const message = `Hi${name}, your Offer Wale Baba dropshipper account is approved! You can activate and log in to your account here: ${loginUrl}`;
+  return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
+}
 
 const BUCKETS = [
   {
@@ -274,13 +298,27 @@ export default function RequestsTab() {
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">{formatDateTime(row.createdAt)}</td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openDetail(row)}
-                        className="text-xs font-bold text-blue-600"
-                      >
-                        View
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-2.5">
+                        {buildApprovalWhatsAppUrl(row) ? (
+                          <a
+                            href={buildApprovalWhatsAppUrl(row)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Send approval message on WhatsApp"
+                            aria-label="Send approval message on WhatsApp"
+                            className="inline-flex items-center justify-center rounded-lg p-1.5 text-emerald-600 transition-colors hover:bg-emerald-50 hover:text-emerald-700"
+                          >
+                            <IoLogoWhatsapp size={18} />
+                          </a>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => openDetail(row)}
+                          className="text-xs font-bold text-blue-600"
+                        >
+                          View
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -378,6 +416,17 @@ export default function RequestsTab() {
             </div>
 
             <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 px-5 py-4">
+              {buildApprovalWhatsAppUrl(selected) ? (
+                <a
+                  href={buildApprovalWhatsAppUrl(selected)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                >
+                  <IoLogoWhatsapp size={16} />
+                  <span>WhatsApp</span>
+                </a>
+              ) : null}
               <button
                 type="button"
                 disabled={!canReject || Boolean(acting)}
