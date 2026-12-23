@@ -154,12 +154,24 @@ const RegisterPage = () => {
         return false;
       }
     }
-    if (!/^\d{10}$/.test(form.phone.replace(/\D/g, "").slice(-10))) {
-      setError("Mobile must be a 10-digit Indian number");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) {
+      setError("Please enter a valid email address");
       return false;
     }
-    if (!/^\d{10}$/.test(form.whatsappNumber.replace(/\D/g, "").slice(-10))) {
-      setError("WhatsApp must be a 10-digit Indian number");
+    if (!/^\d{10}$/.test(form.phone.trim())) {
+      setError("Mobile number must be exactly 10 digits");
+      return false;
+    }
+    if (!/^\d{10}$/.test(form.whatsappNumber.trim())) {
+      setError("WhatsApp number must be exactly 10 digits");
+      return false;
+    }
+    if (!/^[A-Za-z\s/,.\-&()]+$/.test(form.sellingPlaceFrom.trim())) {
+      setError("Selling place (State / City) cannot contain numbers");
+      return false;
+    }
+    if (!/^[A-Za-z\s/,.\-&()]+$/.test(form.sellingZoneCity.trim())) {
+      setError("Target selling zone / city cannot contain numbers");
       return false;
     }
     const idErr = assertProofFile(idProofFile, "ID proof");
@@ -617,9 +629,12 @@ const RegisterPage = () => {
                     Mobile Number (10 digits) *
                   </label>
                   <Input
+    type="tel"
+    inputMode="numeric"
+    maxLength={10}
     placeholder="9876543210"
     value={form.phone}
-    onChange={(e) => setField("phone", e.target.value)}
+    onChange={(e) => setField("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
     disabled={submitting || !registrationOpen}
     required
   />
@@ -629,9 +644,12 @@ const RegisterPage = () => {
                     WhatsApp Number (10 digits) *
                   </label>
                   <Input
+    type="tel"
+    inputMode="numeric"
+    maxLength={10}
     placeholder="9876543210"
     value={form.whatsappNumber}
-    onChange={(e) => setField("whatsappNumber", e.target.value)}
+    onChange={(e) => setField("whatsappNumber", e.target.value.replace(/\D/g, "").slice(0, 10))}
     disabled={submitting || !registrationOpen}
     required
   />
@@ -693,7 +711,7 @@ const RegisterPage = () => {
                   <Input
     placeholder="e.g. Gujarat / Surat"
     value={form.sellingPlaceFrom}
-    onChange={(e) => setField("sellingPlaceFrom", e.target.value)}
+    onChange={(e) => setField("sellingPlaceFrom", e.target.value.replace(/[0-9]/g, ""))}
     disabled={submitting || !registrationOpen}
     required
   />
@@ -705,7 +723,7 @@ const RegisterPage = () => {
                   <Input
     placeholder="e.g. All India / Metro cities"
     value={form.sellingZoneCity}
-    onChange={(e) => setField("sellingZoneCity", e.target.value)}
+    onChange={(e) => setField("sellingZoneCity", e.target.value.replace(/[0-9]/g, ""))}
     disabled={submitting || !registrationOpen}
     required
   />
