@@ -639,13 +639,6 @@ const CreateOrderForm = () => {
       });
     }
   };
-  const handleSaveDraft = () => {
-    addToast({
-      type: "info",
-      title: "Draft Saved Locally",
-      message: "Your current order parameters have been saved to local workspace."
-    });
-  };
   const handleResetForm = () => {
     setSubmittedOrder(null);
     setSelectedProductForCreate(null);
@@ -1584,17 +1577,6 @@ const CreateOrderForm = () => {
                     <CheckCircle2 className="w-4 h-4 mr-1.5" />
                     <span>Submit Dropship Order ({totalQuantity} Units)</span>
                   </>}
-              </Button>
-
-              <Button
-    type="button"
-    variant="outline"
-    onClick={handleSaveDraft}
-    disabled={isSubmitting}
-    className="w-full py-2.5 h-auto rounded-xl text-xs font-semibold"
-  >
-                <FileEdit className="w-3.5 h-3.5 mr-1.5 text-slate-400" />
-                <span>Save as Draft</span>
               </Button>
             </div>
           </Card>
