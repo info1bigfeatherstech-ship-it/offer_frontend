@@ -44,6 +44,14 @@ function scoreRingClass(category) {
   return "border-red-500 text-red-700";
 }
 
+function scoreRingCaption(category) {
+  const c = String(category || "").toLowerCase();
+  if (c === "ambiguous") return "Ambig.";
+  if (c === "junk") return "Junk";
+  if (c === "needs_review") return "Review";
+  return "Valid";
+}
+
 function normalizeRiskLevel(raw) {
   const s = String(raw || "")
     .trim()
@@ -174,6 +182,11 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
     normalizeRiskLevel(primary?.rtoRisk) || normalizeRiskLevel(shiprocketIntel?.rtoRisk);
   const hasShiprocketRisks = Boolean(
     shiprocketIntel?.available || primary?.source === "shiprocket"
+  );
+  const showShiprocketScore = Boolean(
+    primary?.available &&
+      primary?.scorePercent != null &&
+      (primary?.source === "shiprocket" || primary?.source === "shiprocket_sense")
   );
 
   const guardEditableFields = () => {
@@ -323,8 +336,8 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
         {/* Score + risks — compact */}
         <div className="flex flex-wrap items-center gap-3">
           {intelLoadingAny && !primary ? (
-            <p className="text-xs text-slate-500">Checking address quality…</p>
-          ) : primary?.available ? (
+            <p className="text-xs text-slate-500">Checking Shiprocket address score…</p>
+          ) : showShiprocketScore ? (
             <>
               <div
                 className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-full border-[3px] leading-none ${scoreRingClass(
@@ -336,16 +349,12 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
                   {Number(primary.scorePercent) || 0}%
                 </span>
                 <span className="mt-0.5 text-[8px] font-bold uppercase tracking-wide opacity-90">
-                  Valid
+                  {scoreRingCaption(primary.category)}
                 </span>
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-slate-900">{primary.categoryLabel}</p>
-                <p className="text-[10px] text-slate-500">
-                  {primary.source === "shiprocket"
-                    ? "Shiprocket score"
-                    : "Local pre-ship check"}
-                </p>
+                <p className="text-[10px] text-slate-500">Shiprocket score</p>
               </div>
               <div className="flex gap-2">
                 <RiskPill
@@ -364,7 +373,11 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
             <p className="text-xs text-slate-500">
               Shiprocket score unavailable. Click Refresh score to try again.
             </p>
-          ) : null}
+          ) : (
+            <p className="text-xs text-slate-500">
+              Shiprocket score appears after this order is created on Shiprocket.
+            </p>
+          )}
         </div>
 
         {/* Contact + address — once */}
