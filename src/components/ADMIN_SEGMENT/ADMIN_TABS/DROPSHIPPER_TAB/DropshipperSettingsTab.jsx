@@ -281,7 +281,7 @@ const DropshipperSettingsTab = () => {
         <FieldShell
           icon={ShoppingBag}
           title="Min orders / month"
-          hint="0 disables the check. Partners below the threshold get reminders."
+          hint="0 disables the check. Partners below the threshold get reminders after 7 days from activation."
           badge={parsedMinOrders > 0 ? "On" : "Off"}
         >
           <input
@@ -295,7 +295,7 @@ const DropshipperSettingsTab = () => {
             className={inputClass}
           />
           <p className="mt-1.5 text-xs text-gray-400">
-            Counted in the UTC calendar month (excludes cancelled / payment failed).
+            Counted in the UTC calendar month (excludes cancelled / payment failed). Reminders start 7 days after first activation.
           </p>
         </FieldShell>
 

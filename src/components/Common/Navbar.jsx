@@ -10,7 +10,7 @@ import { selectDisplayCartCount } from '../REDUX_FEATURES/REDUX_SLICES/userCartS
 import CartSidebar from './CartSidebar';
 import {
   Search, User, Heart, ShoppingCart, Menu, X, Mail, Clock, Bell,
-  ChevronRight, ChevronDown, LayoutGrid, Home, Flame, Package, Tag, Ticket, HeadphonesIcon,
+  ChevronRight, ChevronDown, LayoutGrid, Home, Flame, Tag, Ticket, HeadphonesIcon,
   Smartphone, ChefHat, Shirt, Dumbbell, Plane, Book, Baby, Car, Box, Gift,
   MapPin, LogOut, UserCircle, Settings, Sparkles, Gem, TrendingUp, Star, Zap, Award
 } from 'lucide-react';
@@ -249,7 +249,8 @@ const UserAccountDropdown = ({ user, badge = null, onLogout, onClose, dropdownRe
       label: unreadCount > 0 ? `Notifications (${unreadCount > 9 ? '9+' : unreadCount})` : 'Notifications',
       action: 'notifications'
     },
-    { icon: <Package size={16} />, label: 'Become a Dropshipper', path: '/become-dropshipper' },
+    // Hidden until dropshipper public flow is fully tested
+    // { icon: <Package size={16} />, label: 'Become a Dropshipper', path: '/become-dropshipper' },
   ];
 
   return (
@@ -300,8 +301,6 @@ const UserAccountDropdown = ({ user, badge = null, onLogout, onClose, dropdownRe
 
 // ── Guest Account Dropdown (not logged in) ────────────────────────────────────
 const GuestAccountDropdown = ({ onLogin, onClose, dropdownRef }) => {
-  const navigate = useNavigate();
-
   return (
     <div
       ref={dropdownRef}
@@ -329,6 +328,7 @@ const GuestAccountDropdown = ({ onLogin, onClose, dropdownRef }) => {
           </div>
         </button>
 
+        {/* Hidden until dropshipper public flow is fully tested
         <button
           type="button"
           onClick={() => {
@@ -344,7 +344,8 @@ const GuestAccountDropdown = ({ onLogin, onClose, dropdownRef }) => {
             <p className="text-sm font-bold text-gray-800 group-hover:text-black">Become a Dropshipper</p>
             <p className="text-[11px] text-gray-500">Apply &amp; sell with us</p>
           </div>
-        </button> 
+        </button>
+        */}
       </div>
     </div>
   );

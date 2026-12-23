@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { AuthPageShell } from "../components/layout/AuthPageShell";
 import { dropshipperAuthService } from "../services/dropshipperAuthService";
+import { clearDropshipperSession, markForceDropshipperLogin } from "../lib/api";
 function parseIdentifier(raw) {
   const value = String(raw || "").trim();
   if (!value) return {};
@@ -21,14 +22,22 @@ const ActivatePage = () => {
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [debugOtp, setDebugOtp] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [activated, setActivated] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const formLocked = loading || activated;
+  const loginNavTimerRef = useRef(null);
+  useEffect(() => {
+    return () => {
+      if (loginNavTimerRef.current != null) {
+        window.clearTimeout(loginNavTimerRef.current);
+      }
+    };
+  }, []);
   const sendOtp = async (opts) => {
     setError("");
     setSuccess("");
-    setDebugOtp(null);
     const parsed = parseIdentifier(identifier);
     if (!parsed.email && !parsed.phone) {
       setError("Enter your registered email or 10-digit phone number.");
@@ -38,14 +47,13 @@ const ActivatePage = () => {
     try {
       const data = await dropshipperAuthService.sendActivationOtp(parsed);
       setSuccess(data?.message || "OTP sent to your registered email.");
-      if (data?.debugOtp) setDebugOtp(String(data.debugOtp));
       setStep("otp");
       return true;
     } catch (err) {
       const msg = err?.message || "Could not send OTP. Admin must approve your paid request first.";
       const alreadyCooling = err?.status === 429 || err?.code === "OTP_RESEND_COOLDOWN" || /wait|cooldown|already/i.test(String(msg));
       if (!opts?.advanceOnlyOnSuccess && alreadyCooling) {
-        setSuccess("OTP was already sent. Enter it below (check your email).");
+        setSuccess("Please wait before requesting another OTP. If you already received one, enter it below.");
         setStep("otp");
         setError("");
         return true;
@@ -82,6 +90,7 @@ const ActivatePage = () => {
       return;
     }
     setLoading(true);
+    let activated = false;
     try {
       const data = await dropshipperAuthService.completeActivation({
         ...parsed,
@@ -89,21 +98,34 @@ const ActivatePage = () => {
         password,
         confirmPassword
       });
+      markForceDropshipperLogin(parsed.email || parsed.phone || "");
+      try {
+        await dropshipperAuthService.releaseSessionForNewLogin();
+      } catch {
+        clearDropshipperSession();
+      }
+      activated = true;
+      setActivated(true);
       setSuccess(
         data?.message || "Account activated. Your subscription has started. Please login."
       );
-      setTimeout(() => {
+      loginNavTimerRef.current = window.setTimeout(() => {
         navigate("/dropshipper/login", {
           replace: true,
-          state: { email: parsed.email || "", phone: parsed.phone || "" }
+          state: {
+            email: parsed.email || "",
+            phone: parsed.phone || "",
+            fromActivation: true
+          }
         });
       }, 1e3);
     } catch (err) {
       setError(err?.message || "Activation failed");
     } finally {
-      setLoading(false);
+      if (!activated) setLoading(false);
     }
   };
+  const passwordsMismatch = Boolean(password && confirmPassword && password !== confirmPassword);
   return <AuthPageShell className="flex items-center">
       <div className="max-w-md mx-auto w-full space-y-6 bg-white p-8 rounded-2xl shadow-xl border border-slate-100">
         <div className="text-center">
@@ -111,7 +133,7 @@ const ActivatePage = () => {
             Activate account
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            After admin approval: verify OTP from email, then create your login password.
+            After admin approval: enter email or phone, request OTP, then create your login password.
           </p>
         </div>
 
@@ -121,10 +143,6 @@ const ActivatePage = () => {
         {success ? <div className="p-3 rounded-lg bg-green-50 border border-green-200 text-sm text-green-700">
             {success}
           </div> : null}
-        {debugOtp ? <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
-            Dev OTP: <strong>{debugOtp}</strong>
-          </div> : null}
-
         {step === "id" ? <form className="space-y-4" onSubmit={handleContinue}>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -135,7 +153,7 @@ const ActivatePage = () => {
     value={identifier}
     onChange={(e) => setIdentifier(e.target.value)}
     placeholder="you@example.com or 9876543210"
-    disabled={loading}
+    disabled={formLocked}
     autoComplete="username"
     required
   />
@@ -145,14 +163,14 @@ const ActivatePage = () => {
             </div>
             <Button
     type="submit"
-    disabled={loading}
+    disabled={formLocked}
     className="w-full bg-brand-600 hover:bg-brand-700 text-white"
   >
-              {loading ? "Sending\u2026" : "Continue"}
+              {loading ? "Sending\u2026" : "Send OTP"}
             </Button>
             <button
     type="button"
-    disabled={loading}
+    disabled={formLocked}
     onClick={() => {
       const parsed = parseIdentifier(identifier);
       if (!parsed.email && !parsed.phone) {
@@ -176,7 +194,7 @@ const ActivatePage = () => {
     type="text"
     value={identifier}
     onChange={(e) => setIdentifier(e.target.value)}
-    disabled={loading}
+    disabled={formLocked}
   />
             </div>
             <div>
@@ -187,7 +205,7 @@ const ActivatePage = () => {
     value={otp}
     onChange={(e) => setOtp(e.target.value)}
     placeholder="Enter OTP from email"
-    disabled={loading}
+    disabled={formLocked}
     required
     autoFocus
   />
@@ -201,7 +219,7 @@ const ActivatePage = () => {
     value={password}
     onChange={(e) => setPassword(e.target.value)}
     placeholder="Min 8 characters"
-    disabled={loading}
+    disabled={formLocked}
     required
   />
             </div>
@@ -214,21 +232,24 @@ const ActivatePage = () => {
     value={confirmPassword}
     onChange={(e) => setConfirmPassword(e.target.value)}
     placeholder="Re-enter password"
-    disabled={loading}
+    disabled={formLocked}
     required
   />
+              {passwordsMismatch ? <p className="mt-1 text-xs text-red-600">
+                  Password and confirm password do not match.
+                </p> : null}
             </div>
             <Button
     type="submit"
-    disabled={loading}
+    disabled={formLocked}
     className="w-full bg-brand-600 hover:bg-brand-700 text-white"
   >
-              {loading ? "Activating\u2026" : "Verify OTP & create login"}
+              {activated ? "Activated. Redirecting to login\u2026" : loading ? "Activating\u2026" : "Verify OTP & create login"}
             </Button>
             <div className="flex flex-col gap-2 text-center text-sm">
               <button
     type="button"
-    disabled={loading}
+    disabled={formLocked}
     onClick={() => sendOtp({ advanceOnlyOnSuccess: true })}
     className="text-brand-600 hover:underline"
   >
@@ -236,7 +257,7 @@ const ActivatePage = () => {
               </button>
               <button
     type="button"
-    disabled={loading}
+    disabled={formLocked}
     onClick={() => {
       setStep("id");
       setError("");
@@ -250,7 +271,7 @@ const ActivatePage = () => {
           </form>}
 
         <div className="text-center text-sm text-slate-500 space-y-1">
-          <p>Paid registration → admin approve → activate here → then login.</p>
+          <p>Paid registration → admin approve → request OTP here → then login.</p>
           <p>
             <Link to="/dropshipper/login" className="text-brand-600 hover:underline">
               Already activated? Login

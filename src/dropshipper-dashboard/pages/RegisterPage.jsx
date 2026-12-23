@@ -6,7 +6,10 @@ import { AuthPageShell } from "../components/layout/AuthPageShell";
 import {
   dropshipperAuthService
 } from "../services/dropshipperAuthService";
-import { loadRazorpayScript } from "../utils/razorpay";
+import {
+  isPaymentCancelled,
+  openVerifiedRazorpayCheckout
+} from "../utils/razorpay";
 import {
   CheckCircle2,
   Clock,
@@ -21,6 +24,66 @@ import {
   Upload,
   FileImage
 } from "lucide-react";
+const REGISTRATION_CHECKOUT_KEY = "dropshipper_registration_checkout";
+function saveRegistrationCheckout(ref) {
+  try {
+    sessionStorage.setItem(REGISTRATION_CHECKOUT_KEY, JSON.stringify(ref || {}));
+  } catch {
+  }
+}
+function readRegistrationCheckout() {
+  try {
+    return JSON.parse(sessionStorage.getItem(REGISTRATION_CHECKOUT_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+function clearRegistrationCheckout() {
+  try {
+    sessionStorage.removeItem(REGISTRATION_CHECKOUT_KEY);
+  } catch {
+  }
+}
+async function recoverExistingRegistration(err, payload) {
+  const code = err?.code;
+  if (!["APPLICATION_PENDING", "AWAITING_ACTIVATION", "ACCOUNT_ALREADY_EXISTS"].includes(code)) {
+    return null;
+  }
+  if (code === "ACCOUNT_ALREADY_EXISTS") {
+    return { kind: "login", message: err?.message || "A dropshipper account already exists. Please login." };
+  }
+  const stored = readRegistrationCheckout() || {};
+  const applicationNumber = String(err?.data?.applicationNumber || stored.applicationNumber || "").trim();
+  const email = String(payload?.email || stored.email || "").trim();
+  const phone = String(payload?.phone || stored.phone || "").trim();
+  const identifier = email || phone;
+  if (applicationNumber && identifier) {
+    try {
+      const query = email ? { email } : { phone };
+      const status = await dropshipperAuthService.getRegistrationStatus(applicationNumber, query);
+      if (status?.request) {
+        const publicRef = status.request.applicationNumber || applicationNumber;
+        return {
+          kind: "done",
+          done: {
+            requestId: publicRef,
+            applicationNumber: publicRef,
+            email: status.request.email || email,
+            phone: status.request.phone || phone,
+            message: status.nextStep === "otp_and_password" ? "Your application is approved. Activate with OTP, then login." : "Payment already verified. Your application is pending admin approval."
+          }
+        };
+      }
+    } catch {
+    }
+  }
+  return {
+    kind: "status",
+    applicationNumber,
+    identifier,
+    message: code === "AWAITING_ACTIVATION" ? "Your application is approved. Check status, then activate with OTP. Do not pay again." : "Your application is already submitted and pending admin approval. Check status with your application number. Do not pay again."
+  };
+}
 const EMPTY_FORM = {
   fullName: "",
   email: "",
@@ -186,52 +249,44 @@ const RegisterPage = () => {
     }
     return true;
   };
-  const openRazorpay = (payData, applicantPayload) => new Promise(async (resolve, reject) => {
-    const ok = await loadRazorpayScript();
-    if (!ok || !window.Razorpay) {
-      reject(new Error("Could not load Razorpay Checkout script"));
-      return;
-    }
+  const openRazorpay = (payData, applicantPayload) => {
     const rz = payData?.razorpay || {};
-    if (!rz.keyId || !rz.orderId) {
-      reject(new Error("Payment order configuration missing from server"));
-      return;
-    }
-    const rzp = new window.Razorpay({
-      key: rz.keyId,
-      amount: rz.amount,
-      currency: rz.currency || "INR",
-      name: "OfferwaleBaba Dropship",
-      description: `Dropshipper subscription \u2014 ${durationLabel}`,
-      order_id: rz.orderId,
-      prefill: {
-        name: applicantPayload.fullName,
-        email: applicantPayload.email,
-        contact: applicantPayload.phone
+    return openVerifiedRazorpayCheckout({
+      checkout: {
+        key: rz.keyId,
+        amount: rz.amount,
+        currency: rz.currency || "INR",
+        name: "OfferwaleBaba Dropship",
+        description: `Dropshipper subscription \u2014 ${durationLabel}`,
+        order_id: rz.orderId,
+        prefill: {
+          name: applicantPayload.fullName,
+          email: applicantPayload.email,
+          contact: applicantPayload.phone
+        },
+        theme: { color: "#4F46E5" }
       },
-      theme: { color: "#4F46E5" },
-      handler: async (response) => {
-        try {
-          const verified = await dropshipperAuthService.verifyRegistrationPayment({
-            requestId: payData.requestId || payData.request?.id,
-            razorpay_order_id: response.razorpay_order_id,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_signature: response.razorpay_signature
-          });
-          resolve(verified);
-        } catch (err) {
-          reject(err);
-        }
-      },
-      modal: {
-        ondismiss: () => reject(new Error("Payment cancelled"))
-      }
+      verify: (response) => dropshipperAuthService.verifyRegistrationPayment({
+        requestId: payData.requestId || payData.request?.id || payData.applicationNumber,
+        razorpay_order_id: response.razorpay_order_id,
+        razorpay_payment_id: response.razorpay_payment_id,
+        razorpay_signature: response.razorpay_signature
+      })
     });
-    rzp.on("payment.failed", (resp) => {
-      reject(new Error(resp?.error?.description || "Payment failed"));
+  };
+  const clearProofState = () => {
+    setForm(EMPTY_FORM);
+    setIdProofFile(null);
+    setBusinessProofFile(null);
+    setIdProofPreview((p) => {
+      if (p) URL.revokeObjectURL(p);
+      return null;
     });
-    rzp.open();
-  });
+    setBusinessProofPreview((p) => {
+      if (p) URL.revokeObjectURL(p);
+      return null;
+    });
+  };
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -241,37 +296,56 @@ const RegisterPage = () => {
     }
     if (!validate()) return;
     setSubmitting(true);
+    let payload = null;
     try {
-      const payload = buildPayload();
+      payload = buildPayload();
       await dropshipperAuthService.startRegistration(payload);
       const payData = await dropshipperAuthService.createRegistrationPayment(payload, {
         idProof: idProofFile,
         businessAddressProof: businessProofFile
       });
+      saveRegistrationCheckout({
+        applicationNumber: payData?.applicationNumber || payData?.request?.applicationNumber || "",
+        requestId: payData?.requestId || payData?.request?.id || "",
+        email: payload.email,
+        phone: payload.phone
+      });
       const verified = await openRazorpay(payData, payload);
-      const reqId = verified?.request?.id || payData.requestId || payData.request?.id;
+      const publicRef = verified?.applicationNumber || verified?.request?.applicationNumber || payData?.applicationNumber || payData?.request?.applicationNumber || verified?.request?.id || payData.requestId || payData.request?.id;
+      clearRegistrationCheckout();
       setDone({
-        requestId: reqId,
+        requestId: publicRef,
+        applicationNumber: publicRef,
         email: payload.email,
         phone: payload.phone,
         message: verified?.message || "Payment verified successfully. Your application is now pending admin approval."
       });
-      setStatusRequestId(reqId || "");
+      setStatusRequestId(publicRef || "");
       setStatusIdentifier(payload.email || payload.phone || "");
-      setForm(EMPTY_FORM);
-      setIdProofFile(null);
-      setBusinessProofFile(null);
-      setIdProofPreview((p) => {
-        if (p) URL.revokeObjectURL(p);
-        return null;
-      });
-      setBusinessProofPreview((p) => {
-        if (p) URL.revokeObjectURL(p);
-        return null;
-      });
+      clearProofState();
     } catch (err) {
+      const recovered = await recoverExistingRegistration(err, payload);
+      if (recovered?.kind === "done") {
+        clearRegistrationCheckout();
+        setDone(recovered.done);
+        setStatusRequestId(recovered.done.applicationNumber || recovered.done.requestId || "");
+        setStatusIdentifier(recovered.done.email || recovered.done.phone || "");
+        clearProofState();
+        return;
+      }
+      if (recovered?.kind === "status") {
+        setActiveTab("status");
+        if (recovered.applicationNumber) setStatusRequestId(recovered.applicationNumber);
+        if (recovered.identifier) setStatusIdentifier(recovered.identifier);
+        setError(recovered.message);
+        return;
+      }
+      if (recovered?.kind === "login") {
+        setError(recovered.message);
+        return;
+      }
       const msg = err?.message || "Registration / payment failed";
-      if (msg !== "Payment cancelled") setError(msg);
+      if (!isPaymentCancelled(err)) setError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -373,10 +447,10 @@ const RegisterPage = () => {
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Request ID *
+                    Application number *
                   </label>
                   <Input
-    placeholder="e.g. 660f9e1234567890abcdef12"
+    placeholder="e.g. OWB-DSR-482913"
     value={statusRequestId}
     onChange={(e) => setStatusRequestId(e.target.value)}
     disabled={statusLoading}
@@ -422,7 +496,7 @@ const RegisterPage = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                   <div>
                     <span className="text-xs text-slate-400 font-mono">
-                      Request #{statusResult.request.id}
+                      {statusResult.request.applicationNumber || statusResult.request.id}
                     </span>
                     <h3 className="text-lg font-bold text-slate-900">
                       {statusResult.request.fullName}
@@ -496,7 +570,7 @@ const RegisterPage = () => {
                         Ready to activate!
                       </p>
                       <p className="text-xs text-slate-600">
-                        Check your email for the activation OTP and set your password to begin selling.
+                        Open the activate page, request an OTP, then set your password to begin selling.
                       </p>
                     </div>
                     <Link
@@ -530,17 +604,17 @@ const RegisterPage = () => {
             {done.requestId ? <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
                 <div>
                   <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">
-                    Application Request ID
+                    Application number
                   </span>
-                  <p className="font-mono text-xs font-semibold text-brand-600 break-all select-all">
-                    {done.requestId}
+                  <p className="font-mono text-sm font-semibold text-brand-600 break-all select-all">
+                    {done.applicationNumber || done.requestId}
                   </p>
                 </div>
                 <button
     type="button"
     onClick={() => {
-      navigator.clipboard.writeText(done.requestId || "");
-      alert("Request ID copied to clipboard");
+      navigator.clipboard.writeText(done.applicationNumber || done.requestId || "");
+      alert("Application number copied to clipboard");
     }}
     className="text-xs text-slate-500 hover:text-slate-800 underline ml-2 shrink-0"
   >
@@ -559,7 +633,7 @@ const RegisterPage = () => {
                   <span className="font-semibold text-brand-600">
                     Check Status → Activate Account
                   </span>{" "}
-                  with the OTP emailed to you.
+                  enter your email or phone, request an OTP, then set your password.
                 </li>
                 <li>Set your password, then login — dashboard opens only after login.</li>
               </ol>

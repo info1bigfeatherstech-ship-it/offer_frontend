@@ -360,6 +360,10 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
                 />
               </div>
             </>
+          ) : hasShiprocketOrder ? (
+            <p className="text-xs text-slate-500">
+              Shiprocket score unavailable. Click Refresh score to try again.
+            </p>
           ) : null}
         </div>
 

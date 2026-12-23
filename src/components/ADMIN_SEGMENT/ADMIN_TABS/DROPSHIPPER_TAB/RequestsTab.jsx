@@ -184,12 +184,11 @@ export default function RequestsTab() {
     try {
       const action = kind === "approve" ? approveDropshipperRequest : rejectDropshipperRequest;
       const data = await action(selected.id, { note });
-      const warn = kind === "approve" && data?.otpSent === false;
       const defaultMsg =
         kind === "approve"
-          ? "Dropshipper application approved! Activation OTP sent."
+          ? "Dropshipper application approved. Acceptance email sent."
           : "Dropshipper application rejected.";
-      toast[warn ? "warn" : "success"](data?.message || defaultMsg);
+      toast.success(data?.message || defaultMsg);
       setSelected(null);
       setNote("");
       await load();
@@ -284,6 +283,9 @@ export default function RequestsTab() {
                   <tr key={row.id} className="border-t border-gray-100">
                     <td className="px-4 py-3">
                       <p className="font-semibold text-gray-900">{row.fullName}</p>
+                      {row.applicationNumber ? (
+                        <p className="text-xs font-mono text-indigo-600">{row.applicationNumber}</p>
+                      ) : null}
                       <p className="text-xs text-gray-500">{row.email}</p>
                       <p className="text-xs text-gray-500">{row.phone}</p>
                     </td>
@@ -372,6 +374,7 @@ export default function RequestsTab() {
                 </p>
               ) : null}
               <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Application number">{selected.applicationNumber || "—"}</Field>
                 <Field label="Email">{selected.email}</Field>
                 <Field label="Phone">{selected.phone}</Field>
                 <Field label="WhatsApp">{selected.whatsappNumber}</Field>
