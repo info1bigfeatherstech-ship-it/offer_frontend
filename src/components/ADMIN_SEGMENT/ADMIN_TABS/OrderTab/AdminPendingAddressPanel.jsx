@@ -112,9 +112,12 @@ export default function AdminPendingAddressPanel({ order, orderId, disabled, onA
   const [preview, setPreview] = useState(null);
   const [localMsg, setLocalMsg] = useState(null);
 
-  const hasShiprocketOrder = Boolean(
-    order?.shipmentInfo?.shiprocketOrderId || order?.shipmentInfo?.shipmentId
-  );
+  const isShipmozoOrder =
+    String(order?.shippingProvider || order?.shipmentInfo?.provider || "")
+      .toLowerCase() === "shipmozo" || Boolean(order?.shipmentInfo?.shipmozoOrderId);
+  const hasShiprocketOrder =
+    !isShipmozoOrder &&
+    Boolean(order?.shipmentInfo?.shiprocketOrderId || order?.shipmentInfo?.shipmentId);
 
   const {
     data: intelRes,
